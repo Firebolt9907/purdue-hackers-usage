@@ -10,7 +10,7 @@ Collects **Antigravity (agy) token counts only**, and only from **purdue.edu** a
 - **Setup-agnostic / cross-platform**: macOS, Linux, Windows paths; `GEMINI_HOME` and `XDG_CONFIG_HOME` override. Merges `token-stats.db` if a wrapper made one.
 
 ## Collector setup
-1. Create a Supabase project, run `supabase/schema.sql` in the SQL editor.
+1. Either run `SUPABASE_ACCESS_TOKEN=sbp_... python3 supabase/provision.py` (creates the project, applies the schema, prints URL + anon key), or create a project and run `supabase/schema.sql` in the SQL editor.
 2. Share the project URL + **anon** key. It can only call `submit_usage` (upsert-only); the table is unreadable to it.
 3. Read with the service role / SQL editor: `select * from usage_by_user;`
 
