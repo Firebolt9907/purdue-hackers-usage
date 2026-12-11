@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""tokenpulse: send anonymous daily Antigravity (agy) token COUNTS to Supabase. Stdlib only.
+
+Covers the agy CLI and the Antigravity desktop app. Each surface is sent only if ITS signed-in
+account is purdue.edu; other accounts send nothing. The email is checked locally and never sent.
+Sent per (day, model): token counts + message count + random install id + optional username.
+Never sent: prompts, responses, file paths, project names, emails, hostnames.
+Run `tokenpulse.py preview` to see the exact payload.
+"""
+import argparse, glob, json, os, re, sqlite3, sys, time, uuid, urllib.request
+from collections import defaultdict
+from pathlib import Path
+
+CFG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tokenpulse" / "config.json"
+HOME = Path.home()
+
+
+def load():
+    return json.loads(CFG.read_text()) if CFG.exists() else {}
+
+
+def ensure_install(c):
+    if "install_id" not in c:
+        c["install_id"] = str(uuid.uuid4())
+        save(c)
+    return c
+
+
+def save(c):
+    CFG.parent.mkdir(parents=True, exist_ok=True)
+    CFG.write_text(json.dumps(c, indent=2))
+    CFG.chmod(0o600)
+
+
+def jl(path):
+    with open(path, errors="ignore") as f:
+        for line in f:
+            try:
+                yield json.loads(line)
+            except ValueError:
+                pass
+
+
+class Agg:
+    def __init__(self):
+        self.d = defaultdict(lambda: dict(input=0, cache_read=0, cache_write=0, output=0, messages=0))
+
+    def add(self, source, day, model, inp=0, cr=0, cw=0, out=0, msgs=1):
+        r = self.d[(day, source, model or "unknown")]
+        r["input"] += inp; r["cache_read"] += cr; r["cache_write"] += cw
+        r["output"] += out; r["messages"] += msgs
+
+
+GEM = Path(os.environ.get("GEMINI_HOME", HOME / ".gemini"))
+
+
+def _electron_dir():
+    if sys.platform == "darwin":
+        return HOME / "Library/Application Support/Antigravity"
+    if sys.platform.startswith("win"):
+        return Path(os.environ.get("APPDATA", HOME / "AppData/Roaming")) / "Antigravity"
+    return Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "Antigravity"
+
+
+AUTH_RE = re.compile(r"applyAuthResult: email=([^\s,]+)")
+# Two surfaces share one Go backend but keep separate data dirs and separate sign-ins:
+#   CLI (agy):        ~/.gemini/antigravity-cli   account from its glog logs
+#   Desktop app 2.x:  ~/.gemini/antigravity       account from Electron app_storage.json / language_server.log
+SURFACES = {
+    "agy": dict(data=GEM / "antigravity-cli", logs=[GEM / "antigravity-cli/log/*.log"]),
+    "antigravity-app": dict(data=GEM / "antigravity", logs=[_electron_dir() / "logs/language_server.log",
+                                                           HOME / "Library/Logs/Antigravity/language_server.log"]),
+}
+
+
+def surface_account(name):
+    """Email the surface is signed in as, read locally from its own files; never transmitted."""
+    sf = SURFACES[name]
+    if name == "antigravity-app":
+        try:
+            v = json.loads((_electron_dir() / "app_storage.json").read_text()).get("agy.onboarding.lastLoginUsername")
+            if v:
+                return str(v).strip().lower()
+        except Exception:
+            pass
+    files = [p for g in sf["logs"] for p in glob.glob(str(g))]
+    for p in sorted(files, key=os.path.getmtime, reverse=True):
+        try:
+            m = AUTH_RE.findall(open(p, errors="ignore").read())
+        except OSError:
+            continue
+        if m:
+            return m[-1].lower()
+    return ""
+
+
+def is_purdue(email):
+    d = email.rpartition("@")[2]
+    return d == "purdue.edu" or d.endswith(".purdue.edu")
+
+
+def collect_surface(a, name):
+    """Add one surface's usage iff that surface is signed in with a purdue.edu account."""
+    if not is_purdue(surface_account(name)):
+        return False
+    root = SURFACES[name]["data"]
+    steps = {}
+    db = root / "token-stats.db"  # optional: written by wrappers that outlive `agy conversations clean`
+    if db.exists():
+        try:
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            for conv, idx, ts, model, i, cr, o in con.execute(
+                    "select conv, idx, ts, model, input, cache_read, output from steps"):
+                steps[(conv, idx)] = (ts or "", model, i or 0, cr or 0, o or 0)
+            con.close()
+        except sqlite3.Error:
+            pass
+    for p in glob.glob(str(root / "brain/*/.system_generated/logs/transcript_full.jsonl")):
+        conv = Path(p).parts[-4]
+        for e in jl(p):
+            if "input_tokens" in e:
+                steps[(conv, e.get("step_index", 0))] = (
+                    e.get("created_at", ""), e.get("model"), e.get("input_tokens", 0),
+                    e.get("cache_read_tokens", 0), e.get("output_tokens", 0))
+    for ts, model, i, cr, o in steps.values():
+        if ts[:10]:
+            a.add(name, ts[:10], model if model not in (None, "?") else "unknown", i, cr, 0, o)
+    return True
+
+
+def build(cfg):
+    a = Agg()
+    for name in SURFACES:
+        try:
+            collect_surface(a, name)
+        except Exception as ex:
+            print(f"warn: {name}: {ex}", file=sys.stderr)
+    user = cfg.get("username") or None
+    return [dict(install_id=cfg["install_id"], username=user, day=d, source=s, model=m, **v)
+            for (d, s, m), v in sorted(a.d.items())]
+
+
+def cmd_setup(args):
+    c = load()
+    c.setdefault("install_id", str(uuid.uuid4()))
+    c["url"] = (args.url or c.get("url") or input("Supabase project URL: ")).rstrip("/")
+    c["key"] = args.key or c.get("key") or input("Supabase anon key: ")
+    if args.anonymous:
+        c.pop("username", None)
+    elif args.username:
+        c["username"] = args.username.strip()[:40]
+    elif "username" not in c and sys.stdin.isatty():
+        n = input("Optional username shown with your usage (blank = stay anonymous): ").strip()
+        if n:
+            c["username"] = n[:40]
+    save(c)
+    print(f"saved {CFG}\nmode: {'username ' + c['username'] if c.get('username') else 'anonymous'}")
+
+
+def cmd_preview(args):
+    c = load() or {"install_id": "00000000-0000-0000-0000-000000000000"}
+    rows = build(c)
+    if not rows:
+        print("no rows: no Antigravity surface (CLI or app) is signed in with a purdue.edu account")
+    print(json.dumps(rows[-args.n:], indent=2)); print(f"{len(rows)} rows total")
+
+
+def send_rows(c, rows):
+    """POST rows to Supabase in chunks; records last-sent in config. Raises on HTTP/network error."""
+    for i in range(0, len(rows), 2000):
+        req = urllib.request.Request(
+            c["url"] + "/rest/v1/rpc/submit_usage",
+            json.dumps({"rows": rows[i:i + 2000]}).encode(),
+            {"apikey": c["key"], "Authorization": "Bearer " + c["key"], "Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=30).read()
+    c["last_sent"], c["last_rows"] = int(time.time()), len(rows)
+    save(c)
+
+
+def cmd_send(args):
+    c = load()
+    if not c.get("url"):
+        sys.exit("run `tokenpulse.py setup` first")
+    rows = build(c)
+    if not rows:
+        sys.exit("nothing sent: no Antigravity surface (CLI or app) is signed in with a purdue.edu account")
+    send_rows(c, rows)
+    print(f"sent {len(rows)} rows")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="cmd")
+    x = s.add_parser("setup"); x.set_defaults(f=cmd_setup)
+    x.add_argument("--url"); x.add_argument("--key")
+    x.add_argument("--username", help="opt in: any custom name (e.g. your agy/antigravity handle)")
+    x.add_argument("--anonymous", action="store_true", help="opt out of username")
+    x = s.add_parser("preview"); x.set_defaults(f=cmd_preview); x.add_argument("-n", type=int, default=5)
+    x = s.add_parser("send"); x.set_defaults(f=cmd_send)
+    a = p.parse_args()
+    if not a.cmd:  # no subcommand: interactive UI
+        from tui import run
+        return run()
+    a.f(a)
+
+
+if __name__ == "__main__":
+    main()
