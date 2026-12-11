@@ -23,6 +23,10 @@ python3 tokenpulse.py preview                                            # exact
 python3 tokenpulse.py send                                               # idempotent upsert
 ```
 
+## Guarantees
+- **Collector is read-only on your machine**: agy/Antigravity files are opened read-only; the only file written is `~/.config/tokenpulse/config.json` (install id, optional username, Supabase URL/key).
+- **Post-only on the database**: the public key can call `submit_usage` and nothing else. It can't read, delete or lower any row; re-sends are idempotent and counters only grow.
+
 ## Limits
 - The gate is client-side: a modified client could claim purdue status. Server-side proof would need Supabase Google sign-in restricted to purdue.edu.
 - Within one surface, transcripts carry no account id, so earlier usage from a different account on that surface is included once Purdue is active.
