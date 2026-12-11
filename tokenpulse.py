@@ -15,8 +15,16 @@ CFG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tokenp
 HOME = Path.home()
 
 
+# Public by design: the publishable key can only call the post-only submit_usage function.
+DEFAULT_URL = "https://rjkskjjkkqymkhzjcnbq.supabase.co"
+DEFAULT_KEY = "sb_publishable_xZ7kv1UBbr_6AiAd9prO9g_rP2N1Guo"
+
+
 def load():
-    return json.loads(CFG.read_text()) if CFG.exists() else {}
+    c = json.loads(CFG.read_text()) if CFG.exists() else {}
+    c.setdefault("url", os.environ.get("TOKENPULSE_URL", DEFAULT_URL))
+    c.setdefault("key", os.environ.get("TOKENPULSE_KEY", DEFAULT_KEY))
+    return c
 
 
 def ensure_install(c):
@@ -27,6 +35,7 @@ def ensure_install(c):
 
 
 def save(c):
+    c = {k: v for k, v in c.items() if not (k == "url" and v == DEFAULT_URL) and not (k == "key" and v == DEFAULT_KEY)}
     CFG.parent.mkdir(parents=True, exist_ok=True)
     CFG.write_text(json.dumps(c, indent=2))
     CFG.chmod(0o600)

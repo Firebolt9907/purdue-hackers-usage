@@ -14,14 +14,13 @@ Collects **Antigravity (agy) token counts only**, and only from **purdue.edu** a
 2. Share the project URL + **anon** key. It can only call `submit_usage` (upsert-only); the table is unreadable to it.
 3. Read with the service role / SQL editor: `select * from usage_by_user;`
 
-## Contributor usage
+## Contributor usage (one command)
 ```
-python3 tokenpulse.py setup --url https://xxx.supabase.co --key <anon>   # prompts for optional username
-python3 tokenpulse.py setup --username my-agy-name                       # opt in, any custom name
-python3 tokenpulse.py setup --anonymous                                  # opt out
-python3 tokenpulse.py preview                                            # exact payload, nothing sent
-python3 tokenpulse.py send                                               # idempotent upsert
+git clone https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage && python3 purdue-hackers-antigravity-usage/tokenpulse.py
 ```
+Opens the TUI, already pointed at the collector. Press `U` for an optional username, `P` to preview, `S` to send.
+
+Scripts: `tokenpulse.py send` (idempotent upsert), `preview`, `setup --username NAME | --anonymous`. To point at your own Supabase, run `setup --url … --key …` or set `TOKENPULSE_URL` / `TOKENPULSE_KEY`.
 
 ## Guarantees
 - **Collector is read-only on your machine**: agy/Antigravity files are opened read-only; the only file written is `~/.config/tokenpulse/config.json` (install id, optional username, Supabase URL/key).
