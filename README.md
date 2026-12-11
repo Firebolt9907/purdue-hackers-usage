@@ -20,10 +20,11 @@ git clone https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage &
 ```
 Opens the TUI, already pointed at the collector. You're asked for a username on first launch (required to send). `P` to preview, `S` to send.
 
-Scripts: `tokenpulse.py send` (idempotent upsert), `preview`, `setup --username NAME` (required before `send`). To point at your own Supabase, run `setup --url … --key …` or set `TOKENPULSE_URL` / `TOKENPULSE_KEY`.
+Press `L` for the community leaderboard (totals by user, model and day). Scripts: `tokenpulse.py stats`, `tokenpulse.py send` (idempotent upsert), `preview`, `setup --username NAME` (required before `send`). To point at your own Supabase, run `setup --url … --key …` or set `TOKENPULSE_URL` / `TOKENPULSE_KEY`.
 
 ## Guarantees
 - **Collector is read-only on your machine**: agy/Antigravity files are opened read-only; the only file written is `~/.config/tokenpulse/config.json` (install id, username, Supabase URL/key).
+- **Public read is aggregates only**: anyone can call `public_stats()` for totals and per-user/model/day leaderboards. Install ids and per-row data are never exposed.
 - **Post-only on the database**: the public key can call `submit_usage` and nothing else. It can't read, delete or lower any row; re-sends are idempotent and counters only grow.
 
 ## Limits

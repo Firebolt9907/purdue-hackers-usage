@@ -7,7 +7,7 @@ Sent per (day, model): token counts + message count + random install id + a requ
 Never sent: prompts, responses, file paths, project names, emails, hostnames.
 Run `tokenpulse.py preview` to see the exact payload.
 """
-import argparse, glob, json, os, re, sqlite3, sys, time, uuid, urllib.request
+import argparse, glob, json, os, re, sqlite3, sys, time, uuid, urllib.error, urllib.request
 from collections import defaultdict
 from pathlib import Path
 
@@ -191,6 +191,26 @@ def send_rows(c, rows):
     save(c)
 
 
+def fetch_stats(c):
+    """Community aggregates from the public, read-only public_stats() RPC."""
+    req = urllib.request.Request(c["url"] + "/rest/v1/rpc/public_stats", b"{}",
+                                 {"apikey": c["key"], "Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(req, timeout=30).read())
+
+
+def cmd_stats(args):
+    try:
+        st = fetch_stats(load())
+    except urllib.error.HTTPError as e:
+        sys.exit(f"stats unavailable (HTTP {e.code}); has the latest supabase/schema.sql been applied?")
+    t = st["totals"]
+    tot = t["input"] + t["cache_read"] + t["output"]
+    print(f"Community: {tot:,} tokens · {t['users']} users · {t['installs']} installs · {t['messages']:,} messages"
+          f" · since {t['since']}")
+    for r in st["by_user"][:args.n]:
+        print(f"  {r['label']:<24}{r['total']:>16,}")
+
+
 def cmd_send(args):
     c = ensure_install(load())
     if not valid_username(c.get("username")):
@@ -210,6 +230,8 @@ def main():
     x.add_argument("--username", help="required: any custom name (e.g. your agy/antigravity handle)")
     x = s.add_parser("preview"); x.set_defaults(f=cmd_preview); x.add_argument("-n", type=int, default=5)
     x = s.add_parser("send"); x.set_defaults(f=cmd_send)
+    x = s.add_parser("stats", help="community totals + leaderboard"); x.set_defaults(f=cmd_stats)
+    x.add_argument("-n", type=int, default=10)
     a = p.parse_args()
     if not a.cmd:  # no subcommand: interactive UI
         from tui import run

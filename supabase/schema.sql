@@ -73,3 +73,36 @@ select username as who, source, model,
        sum(output) output, count(distinct install_id) installs
 from public.token_usage group by 1,2,3;
 revoke all on public.usage_by_user from anon, authenticated;
+
+-- Public, read-only community stats: aggregates only (no install ids, no per-day-per-user rows).
+-- Shown to everyone via the public key; usernames are the opt-in-by-requirement display names.
+create or replace function public.public_stats()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'totals', (select jsonb_build_object(
+        'users', count(distinct lower(username)), 'installs', count(distinct install_id),
+        'input', coalesce(sum(input),0), 'cache_read', coalesce(sum(cache_read),0),
+        'output', coalesce(sum(output),0), 'messages', coalesce(sum(messages),0),
+        'since', min(day), 'updated', max(updated_at)) from token_usage),
+    'by_user', coalesce((select jsonb_agg(t) from (
+        select min(username) as label, sum(input) as input, sum(cache_read) as cache_read, sum(output) as output,
+               sum(input+cache_read+output) as total
+        from token_usage group by lower(username) order by total desc limit 100) t), '[]'::jsonb),
+    'by_model', coalesce((select jsonb_agg(t) from (
+        select model as label, sum(input) as input, sum(cache_read) as cache_read, sum(output) as output,
+               sum(input+cache_read+output) as total
+        from token_usage group by model order by total desc limit 30) t), '[]'::jsonb),
+    'by_day', coalesce((select jsonb_agg(t) from (
+        select day::text as label, sum(input) as input, sum(cache_read) as cache_read, sum(output) as output,
+               sum(input+cache_read+output) as total
+        from token_usage group by day order by day desc limit 60) t), '[]'::jsonb)
+  );
+$$;
+
+revoke all on function public.public_stats() from public;
+grant execute on function public.public_stats() to anon;
