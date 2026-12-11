@@ -150,8 +150,7 @@ def build(cfg):
 
 
 def cmd_setup(args):
-    c = load()
-    c.setdefault("install_id", str(uuid.uuid4()))
+    c = ensure_install(load())
     c["url"] = (args.url or c.get("url") or input("Supabase project URL: ")).rstrip("/")
     c["key"] = args.key or c.get("key") or input("Supabase anon key: ")
     if args.anonymous:
@@ -167,7 +166,8 @@ def cmd_setup(args):
 
 
 def cmd_preview(args):
-    c = load() or {"install_id": "00000000-0000-0000-0000-000000000000"}
+    c = load()
+    c.setdefault("install_id", "00000000-0000-0000-0000-000000000000")
     rows = build(c)
     if not rows:
         print("no rows: no Antigravity surface (CLI or app) is signed in with a purdue.edu account")
@@ -187,9 +187,7 @@ def send_rows(c, rows):
 
 
 def cmd_send(args):
-    c = load()
-    if not c.get("url"):
-        sys.exit("run `tokenpulse.py setup` first")
+    c = ensure_install(load())
     rows = build(c)
     if not rows:
         sys.exit("nothing sent: no Antigravity surface (CLI or app) is signed in with a purdue.edu account")
