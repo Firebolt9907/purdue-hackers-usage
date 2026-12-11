@@ -32,11 +32,14 @@ begin
     raise exception 'rows must be an array of <= 5000 items';
   end if;
   for r in select * from jsonb_array_elements(rows) loop
+    if coalesce(r->>'username', '') !~ '^[A-Za-z0-9._\- ]{2,40}$' then
+      raise exception 'a valid username (2-40 chars: letters, digits, . _ - space) is required';
+    end if;
     insert into public.token_usage
       (install_id, username, day, source, model, input, cache_read, cache_write, output, messages, updated_at)
     values (
       (r->>'install_id')::uuid,
-      nullif(left(r->>'username', 40), ''),
+      btrim(r->>'username'),
       (r->>'day')::date,
       left(r->>'source', 32),
       left(r->>'model', 80),
@@ -65,7 +68,7 @@ grant execute on function public.submit_usage(jsonb) to anon;
 
 -- Owner-side rollup (service role / SQL editor only).
 create or replace view public.usage_by_user as
-select coalesce(username, 'anonymous') as who, source, model,
+select username as who, source, model,
        sum(input) input, sum(cache_read) cache_read, sum(cache_write) cache_write,
        sum(output) output, count(distinct install_id) installs
 from public.token_usage group by 1,2,3;

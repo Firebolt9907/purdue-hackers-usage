@@ -1,12 +1,12 @@
 # Purdue Hackers · Antigravity Usage (`tokenpulse`)
 
-Run `python3 tokenpulse.py` with no arguments for an interactive terminal UI: see which accounts qualify, what would be shared, set an optional username, configure Supabase, preview and send. (Needs a terminal; on Windows `pip install windows-curses`.) Scripts can use the subcommands below.
+Run `python3 tokenpulse.py` with no arguments for an interactive terminal UI: see which accounts qualify, what would be shared, set your username, configure Supabase, preview and send. (Needs a terminal; on Windows `pip install windows-curses`.) Scripts can use the subcommands below.
 
 Collects **Antigravity (agy) token counts only**, and only from **purdue.edu** accounts. Python 3 stdlib, no deps.
 
 - **Surfaces** (verified against [DoubleAgent's Antigravity research](https://seanthegeek.net/doubleagent/research/antigravity.html) and a real install): the **agy CLI** (`~/.gemini/antigravity-cli`) and the **desktop app 2.x** (`~/.gemini/antigravity`). Both share a backend and write `brain/<id>/.system_generated/logs/transcript_full.jsonl`; only the token fields are read.
 - **Account gate, per surface**: CLI account comes from agy's logs, app account from `app_storage.json` (`agy.onboarding.lastLoginUsername`) or `language_server.log`. A surface is sent only if its own account is `purdue.edu` / `*.purdue.edu`. Email is never transmitted. Nothing found means nothing sent.
-- **Sent** (per day, surface, model): input / cache-read / output totals, message count, random install UUID, optional username. **Never sent**: prompts, responses, paths, projects, email, hostname.
+- **Sent** (per day, surface, model): input / cache-read / output totals, message count, random install UUID, **required username**. **Never sent**: prompts, responses, paths, projects, email, hostname.
 - **Setup-agnostic / cross-platform**: macOS, Linux, Windows paths; `GEMINI_HOME` and `XDG_CONFIG_HOME` override. Merges `token-stats.db` if a wrapper made one.
 
 ## Collector setup
@@ -18,12 +18,12 @@ Collects **Antigravity (agy) token counts only**, and only from **purdue.edu** a
 ```
 git clone https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage && python3 purdue-hackers-antigravity-usage/tokenpulse.py
 ```
-Opens the TUI, already pointed at the collector. Press `U` for an optional username, `P` to preview, `S` to send.
+Opens the TUI, already pointed at the collector. You're asked for a username on first launch (required to send). `P` to preview, `S` to send.
 
-Scripts: `tokenpulse.py send` (idempotent upsert), `preview`, `setup --username NAME | --anonymous`. To point at your own Supabase, run `setup --url … --key …` or set `TOKENPULSE_URL` / `TOKENPULSE_KEY`.
+Scripts: `tokenpulse.py send` (idempotent upsert), `preview`, `setup --username NAME` (required before `send`). To point at your own Supabase, run `setup --url … --key …` or set `TOKENPULSE_URL` / `TOKENPULSE_KEY`.
 
 ## Guarantees
-- **Collector is read-only on your machine**: agy/Antigravity files are opened read-only; the only file written is `~/.config/tokenpulse/config.json` (install id, optional username, Supabase URL/key).
+- **Collector is read-only on your machine**: agy/Antigravity files are opened read-only; the only file written is `~/.config/tokenpulse/config.json` (install id, username, Supabase URL/key).
 - **Post-only on the database**: the public key can call `submit_usage` and nothing else. It can't read, delete or lower any row; re-sends are idempotent and counters only grow.
 
 ## Limits

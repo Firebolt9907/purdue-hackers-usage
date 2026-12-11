@@ -3,7 +3,7 @@
 
 Covers the agy CLI and the Antigravity desktop app. Each surface is sent only if ITS signed-in
 account is purdue.edu; other accounts send nothing. The email is checked locally and never sent.
-Sent per (day, model): token counts + message count + random install id + optional username.
+Sent per (day, model): token counts + message count + random install id + a required username.
 Never sent: prompts, responses, file paths, project names, emails, hostnames.
 Run `tokenpulse.py preview` to see the exact payload.
 """
@@ -25,6 +25,13 @@ def load():
     c.setdefault("url", os.environ.get("TOKENPULSE_URL", DEFAULT_URL))
     c.setdefault("key", os.environ.get("TOKENPULSE_KEY", DEFAULT_KEY))
     return c
+
+
+USER_RE = re.compile(r"^[A-Za-z0-9._\- ]{2,40}$")
+
+
+def valid_username(u):
+    return bool(u) and bool(USER_RE.match(u.strip()))
 
 
 def ensure_install(c):
@@ -144,7 +151,7 @@ def build(cfg):
             collect_surface(a, name)
         except Exception as ex:
             print(f"warn: {name}: {ex}", file=sys.stderr)
-    user = cfg.get("username") or None
+    user = (cfg.get("username") or "").strip() or None
     return [dict(install_id=cfg["install_id"], username=user, day=d, source=s, model=m, **v)
             for (d, s, m), v in sorted(a.d.items())]
 
@@ -153,16 +160,14 @@ def cmd_setup(args):
     c = ensure_install(load())
     c["url"] = (args.url or c.get("url") or input("Supabase project URL: ")).rstrip("/")
     c["key"] = args.key or c.get("key") or input("Supabase anon key: ")
-    if args.anonymous:
-        c.pop("username", None)
-    elif args.username:
-        c["username"] = args.username.strip()[:40]
-    elif "username" not in c and sys.stdin.isatty():
-        n = input("Optional username shown with your usage (blank = stay anonymous): ").strip()
-        if n:
-            c["username"] = n[:40]
+    u = args.username or c.get("username")
+    while not valid_username(u):
+        if not sys.stdin.isatty():
+            sys.exit("a username is required: setup --username NAME (2-40 letters, digits, . _ - space)")
+        u = input("Choose a username (required, 2-40 chars: letters, digits, . _ - space): ").strip()
+    c["username"] = u.strip()
     save(c)
-    print(f"saved {CFG}\nmode: {'username ' + c['username'] if c.get('username') else 'anonymous'}")
+    print(f"saved {CFG}\nusername: {c['username']}")
 
 
 def cmd_preview(args):
@@ -188,6 +193,8 @@ def send_rows(c, rows):
 
 def cmd_send(args):
     c = ensure_install(load())
+    if not valid_username(c.get("username")):
+        sys.exit("a username is required first: python3 tokenpulse.py setup --username NAME")
     rows = build(c)
     if not rows:
         sys.exit("nothing sent: no Antigravity surface (CLI or app) is signed in with a purdue.edu account")
@@ -200,8 +207,7 @@ def main():
     s = p.add_subparsers(dest="cmd")
     x = s.add_parser("setup"); x.set_defaults(f=cmd_setup)
     x.add_argument("--url"); x.add_argument("--key")
-    x.add_argument("--username", help="opt in: any custom name (e.g. your agy/antigravity handle)")
-    x.add_argument("--anonymous", action="store_true", help="opt out of username")
+    x.add_argument("--username", help="required: any custom name (e.g. your agy/antigravity handle)")
     x = s.add_parser("preview"); x.set_defaults(f=cmd_preview); x.add_argument("-n", type=int, default=5)
     x = s.add_parser("send"); x.set_defaults(f=cmd_send)
     a = p.parse_args()

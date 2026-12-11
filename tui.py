@@ -43,6 +43,8 @@ class App:
         self.C = dict(ok=curses.color_pair(1), bad=curses.color_pair(2), warn=curses.color_pair(3),
                       acc=curses.color_pair(4), hi=curses.color_pair(5), dim=curses.A_DIM, none=0)
         self.rescan()
+        if not tp.valid_username(self.cfg.get("username")):
+            self.a_username(first=True)
 
     # ---- data -------------------------------------------------------------------------------
     def rescan(self):
@@ -150,15 +152,16 @@ class App:
         host = urlparse(self.cfg.get("url", "")).netloc or ""
         user = self.cfg.get("username")
         self.put(y + 1, 3, "Identity    ", self.C["dim"])
-        self.put(y + 1, 15, f"@{user}" if user else "anonymous", self.C["ok"] if user else self.C["acc"])
-        self.put(y + 1, 15 + len(user or "anonymous") + 4, f"install {self.cfg['install_id'][:8]}", self.C["dim"])
+        shown = f"@{user}" if user else "not set: press U (required to send)"
+        self.put(y + 1, 15, shown, self.C["ok"] if user else self.C["warn"])
+        self.put(y + 1, 15 + len(shown) + 4, f"install {self.cfg['install_id'][:8]}", self.C["dim"])
         self.put(y + 2, 3, "Supabase    ", self.C["dim"])
         self.put(y + 2, 15, host or "not configured (press C)", self.C["ok"] if host else self.C["warn"])
         ls = self.cfg.get("last_sent")
         self.put(y + 3, 3, "Last sent   ", self.C["dim"])
         self.put(y + 3, 15, f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(ls))} · {self.cfg.get('last_rows', 0)} rows"
                  if ls else "never", self.C["none"])
-        self.put(y + 4, 3, "Sent: token + message counts, day, model, install id, optional username."
+        self.put(y + 4, 3, "Sent: token + message counts, day, model, install id, your username."
                  "", self.C["dim"])
 
         # status + menu (bottom)
@@ -226,16 +229,21 @@ class App:
             scr.timeout(100)
 
     # ---- actions ----------------------------------------------------------------------------
-    def a_username(self):
-        v = self.prompt("Username (optional)", "Shown next to your usage. Any name, e.g. your agy handle.",
-                        self.cfg.get("username", ""), hint="Blank = anonymous.")
-        if v is None:
-            return
-        v = v.strip()[:40]
-        if v: self.cfg["username"] = v
-        else: self.cfg.pop("username", None)
+    def a_username(self, first=False):
+        cur = self.cfg.get("username", "")
+        title = "Pick a username (required)" if first else "Username (required)"
+        while True:
+            v = self.prompt(title, "Shown next to your usage. Any name, e.g. your agy handle.", cur,
+                            hint="2-40 chars: letters, digits, . _ - space.")
+            if v is None:
+                return self.say("Username still not set. Press U; Send is blocked until then.", "warn")
+            v = v.strip()
+            if tp.valid_username(v):
+                break
+            title, cur = "Invalid: use 2-40 of letters, digits . _ - space", v
+        self.cfg["username"] = v
         tp.save(self.cfg)
-        self.say(f"Identity: {'@' + v if v else 'anonymous'}", "ok")
+        self.say(f"Username: @{v}", "ok")
         self.rescan()
 
     def a_supabase(self):
@@ -252,10 +260,12 @@ class App:
         if self.scanning: return self.say("Still scanning…", "warn")
         if not (self.cfg.get("url") and self.cfg.get("key")):
             return self.say("Supabase not configured. Press C.", "warn")
+        if not tp.valid_username(self.cfg.get("username")):
+            return self.a_username(first=True)
         if not self.rows:
             return self.say("Nothing to send: no surface signed in with purdue.edu.", "warn")
         host = urlparse(self.cfg["url"]).netloc
-        who = "@" + self.cfg["username"] if self.cfg.get("username") else "anonymously"
+        who = "@" + self.cfg["username"]
         if not self.confirm(f"Send {len(self.rows)} rows to {host} as {who}?"):
             return self.say("Cancelled.", "dim")
         self.busy = "Sending…"
@@ -286,7 +296,7 @@ class App:
                 for i, r in enumerate(rows[top:top + page]):
                     self.put(2 + i, 1, f"{r['day']:<11}{LABEL.get(r['source'], r['source']):<17}{r['model'][:25]:<26}"
                              f"{fmt(r['input']):>9}{fmt(r['cache_read']):>9}{fmt(r['output']):>9}{r['messages']:>6}")
-                who = self.cfg.get("username") or "(anonymous)"
+                who = self.cfg.get("username") or "(not set)"
                 self.put(h - 2, 1, f"{len(rows)} rows · username {who} · install {self.cfg['install_id'][:8]} · "
                          f"no prompts, paths or email", self.C["dim"])
                 self.put(h - 1, 1, "↑/↓ PgUp/PgDn scroll · Q/Esc back", self.C["dim"])
