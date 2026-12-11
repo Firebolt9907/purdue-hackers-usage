@@ -205,10 +205,11 @@ def cmd_stats(args):
         sys.exit(f"stats unavailable (HTTP {e.code}); has the latest supabase/schema.sql been applied?")
     t = st["totals"]
     tot = t["input"] + t["cache_read"] + t["output"]
-    print(f"Community: {tot:,} tokens · {t['users']} users · {t['installs']} installs · {t['messages']:,} messages"
-          f" · since {t['since']}")
-    for r in st["by_user"][:args.n]:
-        print(f"  {r['label']:<24}{r['total']:>16,}")
+    print(f"Community total: {tot:,} tokens")
+    print(f"  input {t['input']:,} · cached {t['cache_read']:,} · output {t['output']:,}")
+    print(f"  {t['users']} users · {t['installs']} installs · {t['messages']:,} messages · since {t['since']}")
+    for r in st["by_model"][:args.n]:
+        print(f"  {r['label']:<28}{r['total']:>18,}")
 
 
 def cmd_send(args):
@@ -230,7 +231,7 @@ def main():
     x.add_argument("--username", help="required: any custom name (e.g. your agy/antigravity handle)")
     x = s.add_parser("preview"); x.set_defaults(f=cmd_preview); x.add_argument("-n", type=int, default=5)
     x = s.add_parser("send"); x.set_defaults(f=cmd_send)
-    x = s.add_parser("stats", help="community totals + leaderboard"); x.set_defaults(f=cmd_stats)
+    x = s.add_parser("stats", help="cumulative community totals"); x.set_defaults(f=cmd_stats)
     x.add_argument("-n", type=int, default=10)
     a = p.parse_args()
     if not a.cmd:  # no subcommand: interactive UI

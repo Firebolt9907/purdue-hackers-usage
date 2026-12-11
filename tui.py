@@ -11,7 +11,7 @@ except ImportError:
 
 import tokenpulse as tp
 
-MENU = [("S", "Send"), ("P", "Preview"), ("L", "Leaderboard"), ("U", "Username"), ("C", "Supabase"), ("R", "Rescan"), ("Q", "Quit")]
+MENU = [("S", "Send"), ("P", "Preview"), ("T", "Totals"), ("U", "Username"), ("C", "Supabase"), ("R", "Rescan"), ("Q", "Quit")]
 SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 LABEL = {"agy": "agy CLI", "antigravity-app": "Antigravity app"}
 
@@ -311,49 +311,51 @@ class App:
 
     def a_stats(self):
         scr = self.scr
-        self.busy = "Loading community stats…"
+        self.busy = "Loading community totals…"
         self.draw(); scr.refresh()
         try:
             st = tp.fetch_stats(self.cfg)
         except Exception as e:
             self.busy = ""
-            return self.say(f"Could not load stats: {e}", "bad")
+            code = getattr(e, "code", None)
+            return self.say("Totals not available yet: the server needs the latest schema.sql." if code == 404
+                            else f"Could not load totals: {e}", "bad")
         self.busy = ""
-        tabs, tab, top = [("Users", "by_user"), ("Models", "by_model"), ("Days", "by_day")], 0, 0
-        me = (self.cfg.get("username") or "").lower()
+        tabs, tab, top = [("Models", "by_model"), ("Days", "by_day")], 0, 0
         scr.timeout(-1)
         try:
             while True:
                 h, w = scr.getmaxyx()
                 scr.erase()
                 tt = st["totals"]; tot = tt["input"] + tt["cache_read"] + tt["output"]
-                self.put(0, 0, " Community usage ".ljust(w - 1), curses.A_REVERSE | curses.A_BOLD)
-                self.put(2, 2, f"{fmt(tot)}", curses.A_BOLD | self.C["hi"])
-                self.put(2, 2 + len(fmt(tot)) + 1, "tokens", self.C["dim"])
+                self.put(0, 0, " Community total ".ljust(w - 1), curses.A_REVERSE | curses.A_BOLD)
+                self.put(2, 2, fmt(tot), curses.A_BOLD | self.C["hi"])
+                self.put(2, 2 + len(fmt(tot)) + 1, "tokens, everyone combined", self.C["dim"])
                 self.put(3, 2, f"{tt['users']} users · {tt['installs']} installs · {fmt(tt['messages'])} messages · "
-                         f"in {fmt(tt['input'])} / cached {fmt(tt['cache_read'])} / out {fmt(tt['output'])}", self.C["dim"])
+                         f"since {tt['since']}", self.C["dim"])
+                self.put(4, 2, f"input {fmt(tt['input'])} · cached {fmt(tt['cache_read'])} · output {fmt(tt['output'])}",
+                         self.C["dim"])
                 x = 2
                 for i, (name, _) in enumerate(tabs):
                     lab = f" {name} "
-                    self.put(5, x, lab, curses.A_REVERSE if i == tab else self.C["acc"]); x += len(lab) + 1
+                    self.put(6, x, lab, curses.A_REVERSE if i == tab else self.C["acc"]); x += len(lab) + 1
                 rows = st[tabs[tab][1]]
+                days = tab == 1
                 big = max((r["total"] for r in rows), default=1) or 1
-                self.put(6, 2, f"{'#':>3} {'':<24}{'total':>9}{'input':>9}{'cached':>9}{'output':>9}", self.C["dim"])
-                page = h - 9
+                self.put(7, 2, f"{'':<26}{'total':>9}{'input':>9}{'cached':>9}{'output':>9}" + (f"{'running':>10}" if days else ""),
+                         self.C["dim"])
+                page = h - 10
                 for i, r in enumerate(rows[top:top + page]):
-                    n = top + i + 1
-                    mine = tab == 0 and r["label"].lower() == me
-                    a = curses.A_BOLD | self.C["ok"] if mine else 0
-                    self.put(7 + i, 2, f"{n:>3} {r['label'][:23]:<24}{fmt(r['total']):>9}{fmt(r['input']):>9}"
-                             f"{fmt(r['cache_read']):>9}{fmt(r['output']):>9}", a)
-                    self.put(7 + i, 67, "█" * max(1, round(r["total"] / big * 12)), self.C["hi"])
+                    self.put(8 + i, 2, f"{r['label'][:25]:<26}{fmt(r['total']):>9}{fmt(r['input']):>9}"
+                             f"{fmt(r['cache_read']):>9}{fmt(r['output']):>9}"
+                             + (f"{fmt(r['cumulative']):>10}" if days else ""))
+                    self.put(8 + i, 76 if days else 70, "█" * max(1, round(r["total"] / big * 12)), self.C["hi"])
                 if not rows:
-                    self.put(7, 4, "No data yet.", self.C["dim"])
-                self.put(h - 1, 1, "←/→/Tab switch · ↑/↓ PgUp/PgDn scroll · Q/Esc back · you are highlighted", self.C["dim"])
+                    self.put(8, 4, "No data yet.", self.C["dim"])
+                self.put(h - 1, 1, "←/→/Tab switch · ↑/↓ PgUp/PgDn scroll · Q/Esc back", self.C["dim"])
                 k = scr.getch()
                 if k in (ord("q"), ord("Q"), 27): break
-                if k in (curses.KEY_RIGHT, 9): tab, top = (tab + 1) % 3, 0
-                elif k == curses.KEY_LEFT: tab, top = (tab - 1) % 3, 0
+                if k in (curses.KEY_RIGHT, curses.KEY_LEFT, 9): tab, top = 1 - tab, 0
                 elif k in (curses.KEY_DOWN, ord("j")): top = min(top + 1, max(len(rows) - page, 0))
                 elif k in (curses.KEY_UP, ord("k")): top = max(top - 1, 0)
                 elif k == curses.KEY_NPAGE: top = min(top + page, max(len(rows) - page, 0))
@@ -362,7 +364,7 @@ class App:
             scr.timeout(100)
 
     def run_action(self, key):
-        {"S": self.a_send, "P": self.a_preview, "L": self.a_stats, "U": self.a_username, "C": self.a_supabase,
+        {"S": self.a_send, "P": self.a_preview, "T": self.a_stats, "U": self.a_username, "C": self.a_supabase,
          "R": lambda: (self.say("Rescanning…", "dim"), self.rescan())}[key]()
 
     def loop(self):

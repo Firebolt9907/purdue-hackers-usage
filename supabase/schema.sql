@@ -74,8 +74,7 @@ select username as who, source, model,
 from public.token_usage group by 1,2,3;
 revoke all on public.usage_by_user from anon, authenticated;
 
--- Public, read-only community stats: aggregates only (no install ids, no per-day-per-user rows).
--- Shown to everyone via the public key; usernames are the opt-in-by-requirement display names.
+-- Public, read-only cumulative stats: totals only. No usernames, install ids or per-user data.
 create or replace function public.public_stats()
 returns jsonb
 language sql
@@ -89,18 +88,15 @@ as $$
         'input', coalesce(sum(input),0), 'cache_read', coalesce(sum(cache_read),0),
         'output', coalesce(sum(output),0), 'messages', coalesce(sum(messages),0),
         'since', min(day), 'updated', max(updated_at)) from token_usage),
-    'by_user', coalesce((select jsonb_agg(t) from (
-        select min(username) as label, sum(input) as input, sum(cache_read) as cache_read, sum(output) as output,
-               sum(input+cache_read+output) as total
-        from token_usage group by lower(username) order by total desc limit 100) t), '[]'::jsonb),
     'by_model', coalesce((select jsonb_agg(t) from (
         select model as label, sum(input) as input, sum(cache_read) as cache_read, sum(output) as output,
                sum(input+cache_read+output) as total
         from token_usage group by model order by total desc limit 30) t), '[]'::jsonb),
-    'by_day', coalesce((select jsonb_agg(t) from (
+    'by_day', coalesce((select jsonb_agg(t order by t.label desc) from (
         select day::text as label, sum(input) as input, sum(cache_read) as cache_read, sum(output) as output,
-               sum(input+cache_read+output) as total
-        from token_usage group by day order by day desc limit 60) t), '[]'::jsonb)
+               sum(input+cache_read+output) as total,
+               sum(sum(input+cache_read+output)) over (order by day) as cumulative
+        from token_usage group by day order by day desc limit 90) t), '[]'::jsonb)
   );
 $$;
 
