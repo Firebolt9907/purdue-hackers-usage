@@ -155,20 +155,33 @@ async function refreshLeaderboard() {
       list.textContent = 'No tokenmaxxers have opted in yet. Be the first to join below.';
       return;
     }
+    const top = Math.max(...leaders.map((leader) => tokenCount(leader.total)), 1);
     leaders.forEach((leader, index) => {
+      const total = tokenCount(leader.total);
       const row = document.createElement('div');
-      row.className = 'leader-row';
+      row.className = `leader-row${index < 3 ? ` podium podium-${index + 1}` : ''}`;
       const rank = document.createElement('span');
+      rank.className = 'rank';
       rank.textContent = String(index + 1).padStart(2, '0');
       const name = document.createElement('span');
+      name.className = 'leader-name';
       name.textContent = leader.username;
+      const bar = document.createElement('span');
+      bar.className = 'leader-bar';
+      bar.setAttribute('aria-hidden', 'true');
+      const fill = document.createElement('i');
+      fill.style.setProperty('--share', Math.max(total / top, 0.01));
+      fill.style.setProperty('--i', index);
+      bar.append(fill);
       const count = document.createElement('span');
       count.className = 'count';
-      count.textContent = compact.format(tokenCount(leader.total));
-      count.title = `${exact.format(tokenCount(leader.total))} tokens`;
-      row.append(rank, name, count);
+      count.textContent = compact.format(total);
+      count.title = `${exact.format(total)} tokens`;
+      row.append(rank, name, bar, count);
       list.append(row);
     });
+    list.classList.toggle('is-first', !list.dataset.loaded);
+    list.dataset.loaded = 'true';
   } catch (error) {
     list.textContent = 'Leaderboard unavailable. Press Refresh to try again.';
     console.error('Unable to load leaderboard:', error);
@@ -177,5 +190,6 @@ async function refreshLeaderboard() {
 
 el('refresh').addEventListener('click', refreshLeaderboard);
 refreshLeaderboard();
+setInterval(() => { if (!document.hidden) refreshLeaderboard(); }, 60000);
 el('refresh').addEventListener('click', refresh);
 refresh();
