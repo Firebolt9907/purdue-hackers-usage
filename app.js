@@ -1,4 +1,4 @@
-import { estimateCost, estimateSpend } from './pricing.mjs';
+import { estimateCost, estimateSpend } from './pricing.mjs?v=3';
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const endpoint = 'https://rjkskjjkkqymkhzjcnbq.supabase.co/rest/v1/rpc/public_stats';
 const publicKey = 'sb_publishable_xZ7kv1UBbr_6AiAd9prO9g_rP2N1Guo';
