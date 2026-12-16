@@ -141,5 +141,41 @@ async function refresh() {
   }
 }
 
+async function refreshLeaderboard() {
+  const list = el('leaderboard-list');
+  try {
+    const response = await fetch(endpoint.replace('public_stats', 'public_leaderboard'), {
+      method: 'POST', headers: { apikey: publicKey, 'Content-Type': 'application/json' }, body: '{}',
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const leaders = await response.json();
+    if (!Array.isArray(leaders)) throw new Error('Unexpected leaderboard response');
+    list.replaceChildren();
+    if (!leaders.length) {
+      list.textContent = 'No tokenmaxxers have opted in yet. Be the first to join below.';
+      return;
+    }
+    leaders.forEach((leader, index) => {
+      const row = document.createElement('div');
+      row.className = 'leader-row';
+      const rank = document.createElement('span');
+      rank.textContent = String(index + 1).padStart(2, '0');
+      const name = document.createElement('span');
+      name.textContent = leader.username;
+      const count = document.createElement('span');
+      count.className = 'count';
+      count.textContent = compact.format(tokenCount(leader.total));
+      count.title = `${exact.format(tokenCount(leader.total))} tokens`;
+      row.append(rank, name, count);
+      list.append(row);
+    });
+  } catch (error) {
+    list.textContent = 'Leaderboard unavailable. Press Refresh to try again.';
+    console.error('Unable to load leaderboard:', error);
+  }
+}
+
+el('refresh').addEventListener('click', refreshLeaderboard);
+refreshLeaderboard();
 el('refresh').addEventListener('click', refresh);
 refresh();

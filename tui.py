@@ -210,20 +210,22 @@ class App:
         finally:
             curses.curs_set(0); scr.timeout(100)
 
-    def confirm(self, text):
+    def confirm(self, text, choices="Y send · N cancel", default=True, hint=""):
         scr = self.scr
         scr.timeout(-1)
         try:
             h, w = scr.getmaxyx()
             bw = min(w - 4, 64); bx = (w - bw) // 2; by = h // 2 - 2
-            for r in range(5):
+            for r in range(7):
                 self.put(by + r, bx, " " * bw, curses.A_REVERSE)
             self.put(by + 1, bx + 2, text[:bw - 4], curses.A_REVERSE)
-            self.put(by + 3, bx + 2, "Y send · N cancel", curses.A_REVERSE | curses.A_BOLD)
+            self.put(by + 3, bx + 2, hint[:bw - 4], curses.A_REVERSE)
+            self.put(by + 5, bx + 2, choices, curses.A_REVERSE | curses.A_BOLD)
             scr.refresh()
             while True:
                 k = scr.getkey()
-                if k in "yY\n": return True
+                if k in "yY": return True
+                if k in ("\n", "\r", "KEY_ENTER"): return default
                 if k in "nN\x1b": return False
         finally:
             scr.timeout(100)
@@ -268,14 +270,25 @@ class App:
         who = "@" + self.cfg["username"]
         if not self.confirm(f"Send {len(self.rows)} rows to {host} as {who}?"):
             return self.say("Cancelled.", "dim")
+        leaderboard = self.confirm(
+            "Show your usage on the public leaderboard?",
+            choices="Y public · N private · Enter private", default=False,
+            hint="Public = username + all-time tokens for this install.")
         self.busy = "Sending…"
 
         def work():
             try:
-                tp.send_rows(self.cfg, self.rows)
-                self.say(f"Sent {len(self.rows)} rows. Re-sending later is safe (upsert).", "ok")
+                tp.set_leaderboard(self.cfg, leaderboard)
             except Exception as e:
-                self.say(f"Send failed: {e}", "bad")
+                self.say(f"Nothing sent: leaderboard preference failed: {e}", "bad")
+                self.busy = ""
+                return
+            try:
+                tp.send_rows(self.cfg, self.rows)
+                visibility = "Public leaderboard" if leaderboard else "Private"
+                self.say(f"Sent {len(self.rows)} rows. {visibility}. Re-sending is safe.", "ok")
+            except Exception as e:
+                self.say(f"Send failed (leaderboard preference was saved): {e}", "bad")
             self.busy = ""
         threading.Thread(target=work, daemon=True).start()
 

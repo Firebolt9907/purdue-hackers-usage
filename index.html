@@ -27,7 +27,7 @@
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a class="brand" href="https://www.purduehackers.com/" aria-label="Purdue Hackers home"><span class="brand-mark"><img src="https://www.purduehackers.com/glider.svg" alt=""></span><span>Purdue Hackers</span></a>
-      <nav aria-label="Main navigation"><a href="#models">Models</a><a href="#activity">Activity</a><a href="#contribute">Add usage</a><a href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage">GitHub <span aria-hidden="true">↗</span></a></nav>
+      <nav aria-label="Main navigation"><a href="#models">Models</a><a href="#activity">Activity</a><a href="#leaderboard">Leaderboard</a><a href="#contribute">Add usage</a><a href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage">GitHub <span aria-hidden="true">↗</span></a></nav>
       <span class="header-note">Purdue Hackers <span>/</span> Community</span>
     </div>
   </header>
@@ -57,6 +57,20 @@
         <details class="pricing-notes"><summary>View pricing and assumptions</summary><p>Cost = (input × input rate + cache reads × cache rate + output × output rate) ÷ 1,000,000. Rates are a December 15 snapshot, not historical invoices. Cache writes, storage, tools, discounts, fast-mode premiums, and unrecorded tokens are excluded.</p><p>* Unknown is assumed to be Opus 5.5. Flash-worker is assumed to be Gemini 4 Hydrogen; pro-orchestrator is assumed to be Gemini 4 Carbon. Haiku 5.5 uses the over-100k prompt tier. Reasoning variants use their base model's standard rate.</p><p><a href="https://platform.claude.com/docs/en/about-claude/pricing">Anthropic rates ↗</a> · <a href="https://aistudio.google.com/docs/pricing">Google rates ↗</a></p></details>
       </div>
     </section>
+    <section id="leaderboard" class="section models-section"><div class="wrap">
+      <div class="section-heading"><div><h2>Tokenmaxxers<span class="brand-dot">.</span></h2><p>The top 20 opted-in usernames, ranked by total tokens including cache reads.</p></div></div>
+      <div class="leader-row table-head"><span>Rank</span><span>Username</span><span>Total tokens</span></div>
+      <div id="leaderboard-list" class="leader-list" aria-live="polite">Loading leaderboard…</div>
+      <details class="pricing-notes"><summary>Join or leave the leaderboard</summary>
+        <p>Participation is optional. Joining publishes your chosen username and this installation's past and future token totals. Existing contributors stay private until they join. These are self-reported counts, not verified identities.</p>
+        <p>From the collector folder, send your usage, then opt in:</p>
+        <pre><code>python3 tokenpulse.py send
+python3 tokenpulse.py leaderboard --join</code></pre>
+        <p>To remove this installation from the rankings:</p>
+        <pre><code>python3 tokenpulse.py leaderboard --leave</code></pre>
+        <p>Join or leave separately on each installation. Counts combine when opted-in installations use the same username. Anyone can choose a username, so names are not authenticated.</p>
+      </details>
+    </div></section>
     <section id="activity" class="section activity-section">
       <div class="wrap"><div class="section-heading"><div><p class="section-kicker">Over time</p><h2>Daily activity<span class="brand-dot">.</span></h2><p>Recent daily token usage from the community feed.</p></div><span class="section-index">02 / ACTIVITY</span></div>
         <div class="activity-panel"><div class="activity-head"><div><span class="metric-label">Tokens per day</span><p>Most recent 30 days with recorded usage</p></div><span class="activity-tag">DAILY TOTAL</span></div><div class="chart" id="chart" aria-label="Daily token usage"><p class="empty">Loading activity…</p></div><div class="chart-ends"><span id="first-day">—</span><span id="last-day">—</span></div></div>
@@ -65,7 +79,7 @@
     </section>
     <section id="contribute" class="section contribute-section"><div class="wrap contribute-inner"><div><p class="section-kicker">Join the count</p><h2>Add your<br>AGY usage<span class="brand-dot">.</span></h2><p>Share your token counts with the community from your own computer.</p></div><div class="contribute-steps"><p>Sign in to Antigravity with a Purdue account, then run this in a terminal:</p><pre><code>git clone https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage
 python3 purdue-hackers-antigravity-usage/tokenpulse.py</code></pre><p>Choose a username when prompted. Press <kbd>P</kbd> to preview your counts and <kbd>S</kbd> to send them.</p><p>Only token counts are shared. Your prompts, responses, email address, and file paths stay on your device.</p><a class="text-link" href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage#contributor-usage-one-command">Read contributor instructions ↗</a></div></div></section>
-    <section class="section about-section"><div class="wrap about-inner"><div><p class="section-kicker">About this data</p><h2>Shared counts.<br><span>Private conversations.</span></h2></div><div class="about-copy"><p>The collector gathers token counts from eligible Purdue Antigravity accounts. Prompts, responses, email addresses, and file paths stay on the contributor's device.</p><p>These are community totals, not a leaderboard or an individual usage report. Counts depend on what contributors have sent.</p><a class="text-link" href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage">Read how collection works <span aria-hidden="true">↗</span></a></div></div></section>
+    <section class="section about-section"><div class="wrap about-inner"><div><p class="section-kicker">About this data</p><h2>Shared counts.<br><span>Private conversations.</span></h2></div><div class="about-copy"><p>The collector gathers token counts from eligible Purdue Antigravity accounts. Prompts, responses, email addresses, and file paths stay on the contributor's device.</p><p>Community totals include all submitted counts. Only contributors who explicitly opt in appear in the public leaderboard. Counts depend on what contributors have sent.</p><a class="text-link" href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage">Read how collection works <span aria-hidden="true">↗</span></a></div></div></section>
   </main>
   <footer><div class="wrap footer-inner"><a class="footer-brand" href="https://www.purduehackers.com/">Purdue Hackers</a><p>AGY usage, shared by the community.</p><a href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage">View the project <span aria-hidden="true">↗</span></a></div></footer>
 </body>

@@ -26,10 +26,16 @@ Press `T` for community totals (everyone combined, by model and by day with a ru
 
 `index.html` is a static dashboard that calls the public `public_stats()` Supabase function directly from the browser. Serve the repository root with `python3 -m http.server` and open `http://localhost:8000/`, or enable GitHub Pages for the repository root on the desired branch. No server-side code or service-role key is needed. To use a different project, update the public endpoint and publishable key in `app.js`; apply `supabase/schema.sql` to that project first.
 
+## Tokenmaxxers leaderboard
+
+The leaderboard is opt-in and ranks the top 20 public usernames by input + cache-read + output tokens. The TUI asks whether to publish your username and cumulative token totals each time you send; Enter defaults to private. Choosing private removes this installation from the rankings. A preference update failure stops the send. From the collector folder, run `python3 tokenpulse.py leaderboard --join` after sending usage. This publishes your chosen username and this installation's cumulative counts, including previous submissions. Run `python3 tokenpulse.py leaderboard --leave` to hide this installation again. Join or leave separately on each device. Opted-in installations using the same username combine; names and counts are self-reported, not authenticated.
+
+Project owners must also apply `supabase/leaderboard.sql` after the base schema. No existing installation is opted in by the migration. Keep your install UUID private; it authorizes changes to that installation's leaderboard preference.
+
 ## Guarantees
 - **Collector is read-only on your machine**: agy/Antigravity files are opened read-only; the only file written is `~/.config/tokenpulse/config.json` (install id, username, Supabase URL/key).
-- **Public read is cumulative totals only**: anyone can call `public_stats()` for combined totals, by model and by day. No leaderboard: usernames, install ids and per-user data are never exposed.
-- **Post-only on the database**: the public key can call `submit_usage` and nothing else. It can't read, delete or lower any row; re-sends are idempotent and counters only grow.
+- **Public read is aggregate-only by default**: `public_stats()` exposes combined totals, by model and day. `public_leaderboard()` exposes only opted-in usernames and cumulative counts. Install IDs are never returned.
+- **No direct database access**: the public key can submit usage, change leaderboard preferences using the private install UUID, and read the aggregate RPCs. It cannot read the underlying tables, delete usage or lower counts; re-sends are idempotent and counters only grow.
 
 ## Limits
 - The gate is client-side: a modified client could claim purdue status. Server-side proof would need Supabase Google sign-in restricted to purdue.edu.

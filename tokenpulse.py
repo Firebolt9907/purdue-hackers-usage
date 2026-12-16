@@ -212,6 +212,30 @@ def cmd_stats(args):
         print(f"  {r['label']:<28}{r['total']:>18,}")
 
 
+def set_leaderboard(c, enabled):
+    req = urllib.request.Request(
+        c["url"] + "/rest/v1/rpc/set_leaderboard_preference",
+        json.dumps({"installation": c["install_id"], "display_name": c["username"],
+                    "enabled": enabled}).encode(),
+        {"apikey": c["key"], "Content-Type": "application/json"})
+    urllib.request.urlopen(req, timeout=30).read()
+
+
+def cmd_leaderboard(args):
+    c = ensure_install(load())
+    if not valid_username(c.get("username")):
+        sys.exit("choose a username first: python3 tokenpulse.py setup --username NAME")
+    save(c)
+    try:
+        set_leaderboard(c, args.join)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"leaderboard update failed (HTTP {e.code}); ask the project owner to apply supabase/leaderboard.sql")
+    except urllib.error.URLError as e:
+        sys.exit(f"leaderboard update failed: {e.reason}")
+    print("Leaderboard joined: your username and this installation's cumulative token counts are public."
+          if args.join else "Leaderboard left: this installation's usage is no longer ranked.")
+
+
 def cmd_send(args):
     c = ensure_install(load())
     if not valid_username(c.get("username")):
@@ -231,6 +255,11 @@ def main():
     x.add_argument("--username", help="required: any custom name (e.g. your agy/antigravity handle)")
     x = s.add_parser("preview"); x.set_defaults(f=cmd_preview); x.add_argument("-n", type=int, default=5)
     x = s.add_parser("send"); x.set_defaults(f=cmd_send)
+    x = s.add_parser("leaderboard", help="opt in or out of public username and token rankings")
+    x.set_defaults(f=cmd_leaderboard)
+    choice = x.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--join", action="store_true", help="publish your username and installation token totals")
+    choice.add_argument("--leave", dest="join", action="store_false", help="remove this installation from rankings")
     x = s.add_parser("stats", help="cumulative community totals"); x.set_defaults(f=cmd_stats)
     x.add_argument("-n", type=int, default=10)
     a = p.parse_args()

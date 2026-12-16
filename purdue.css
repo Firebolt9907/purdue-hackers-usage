@@ -48,6 +48,12 @@ h1 span { color: #0067cc; }
   .table-head, .model-row { grid-template-columns: minmax(0, 1fr) 70px 100px; gap: 8px; }
   .model-cost { font-size: 12px; }
 }
+.leader-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 150px; gap: 24px; padding: 16px 0; border-bottom: 1px solid #d6d1c5; align-items: center; }
+.leader-row > :nth-child(2) { overflow-wrap: anywhere; }
+.leader-row > :last-child { text-align: right; }
+.leader-list { padding: 12px 0; }
+#leaderboard pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f2eee3; padding: 16px; }
+@media (max-width: 600px) { .leader-row { grid-template-columns: 36px minmax(0, 1fr) 80px; gap: 12px; } }
 .model-table { border-color: #171717; }
 .table-head { color: #54534e; }
 .model-row { border-color: #d6d1c5; }
