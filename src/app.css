@@ -180,6 +180,171 @@
   to { transform: rotate(360deg); }
 }
 
+/* Loading states: stepped pixel wave, shimmering skeleton cards and rows, and a
+   segmented sweep on the dashboard while a fetch is in flight. */
+#chart {
+  position: relative;
+}
+#dashboard .dashboard-loader {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+#dashboard[aria-busy="true"] .dashboard-loader {
+  opacity: 1;
+}
+#dashboard .dashboard-loader::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  background: var(--primary);
+  animation: loader-sweep 1000ms steps(16, jump-end) infinite;
+}
+@keyframes loader-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(333%); }
+}
+.loading-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 16px 0;
+  font-family: var(--ph-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.loading-pixels {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 16px;
+}
+.loading-pixels i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: var(--ph-purple);
+  animation: loader-bounce 760ms steps(4, jump-end) infinite;
+}
+.loading-pixels i:nth-child(2) { background: var(--ph-yellow); animation-delay: 80ms; }
+.loading-pixels i:nth-child(3) { background: var(--ph-pink); animation-delay: 160ms; }
+.loading-pixels i:nth-child(4) { background: var(--ph-periwinkle); animation-delay: 240ms; }
+.loading-pixels i:nth-child(5) { background: var(--ph-orange); animation-delay: 320ms; }
+@keyframes loader-bounce {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-8px); }
+}
+.loading-dots b {
+  display: inline-block;
+  animation: loader-dot 900ms steps(2, jump-end) infinite;
+}
+.loading-dots b:nth-child(2) { animation-delay: 150ms; }
+.loading-dots b:nth-child(3) { animation-delay: 300ms; }
+@keyframes loader-dot {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+.loading-track {
+  position: relative;
+  flex: 1 1 160px;
+  max-width: 240px;
+  height: 4px;
+  overflow: hidden;
+  background: var(--muted);
+}
+.loading-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 34%;
+  background: var(--primary);
+  animation: loader-sweep 1100ms steps(14, jump-end) infinite;
+}
+.loading-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 8px;
+}
+@media (min-width: 768px) {
+  .loading-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.loading-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.loading-card .ph-skeleton { height: 8px; }
+.loading-card .ph-skeleton:nth-child(1) { width: 42%; }
+.loading-card .ph-skeleton:nth-child(2) { width: 68%; height: 14px; }
+.loading-card .ph-skeleton:nth-child(3) { width: 100%; }
+.loading-card .ph-skeleton:nth-child(4) { width: 74%; }
+.loading-rows {
+  display: grid;
+}
+.loading-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 84px;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.loading-row .ph-skeleton { height: 10px; }
+.loading-row .ph-skeleton:nth-child(1) { width: 32px; height: 32px; }
+.loading-row .ph-skeleton:nth-child(2) { width: 58%; }
+.loading-row .ph-skeleton:nth-child(3) { width: 100%; }
+.chart-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 12px;
+  padding: 16px;
+  background: color-mix(in oklab, var(--background) 80%, transparent);
+  font-family: var(--ph-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.chart-skel {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--h, 40%);
+  background: var(--muted);
+  animation: chart-skel-pulse 1100ms steps(4, jump-end) infinite alternate;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes chart-skel-pulse {
+  from { opacity: 0.4; }
+  to { opacity: 0.95; }
+}
+
 /* Leaderboard bars: pixel blocks. A bar advances by whole dither cells instead of
    easing (steps, --cells set from its own width in app.js); the last cell lands
    exactly on the ratio, so the bar stops where the tokens say it should. */
@@ -274,6 +439,67 @@
 }
 #chart.is-revealed .chart-bar {
   transform: scaleY(1);
+}
+#chart .chart-column {
+  cursor: pointer;
+}
+#chart .chart-column:hover .chart-bar,
+#chart .chart-column.is-active .chart-bar,
+#chart .chart-column:focus-visible .chart-bar {
+  background: var(--primary);
+}
+
+/* Daily activity tooltip: follows the hovered or focused column and shows that
+   day's totals. Positioned by app.js inside the activity panel. */
+.chart-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  min-width: 184px;
+  max-width: 232px;
+  padding: 10px 12px;
+  border: 2px solid var(--foreground);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--ph-font-mono);
+  pointer-events: none;
+  transform: translateX(-50%);
+  box-shadow: 4px 4px 0 var(--primary);
+}
+.chart-tooltip[hidden] {
+  display: none;
+}
+.chart-tooltip__date {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.chart-tooltip__total {
+  display: block;
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.chart-tooltip__rows {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+}
+.chart-tooltip__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chart-tooltip__row span:last-child {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Section headings unclip in pixel columns: the letterforms are drawn the way a
@@ -423,15 +649,53 @@ html.intro-open .enter {
   animation-play-state: paused;
 }
 
-/* Wrapped-style intro. */
+/* Wrapped-style intro, dressed in the same grid, tokens and frames as the page. */
 .ph-intro {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: var(--ph-black);
-  color: var(--ph-cream);
+  background: var(--background);
+  color: var(--foreground);
   overflow: hidden;
   transition: transform 500ms var(--ease-in-out), opacity 280ms var(--ease-out);
+}
+.ph-intro__brand {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--intro-ink, var(--foreground));
+  font-family: var(--ph-font-pixel);
+  font-size: 18px;
+  line-height: 1;
+  pointer-events: none;
+}
+.ph-intro__brand svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.intro-dot {
+  color: var(--primary);
+}
+.ph-intro__controls {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+}
+.ph-intro__controls .ph-intro__skip {
+  position: static;
+}
+@media (max-width: 560px) {
+  .ph-intro__brand span {
+    display: none;
+  }
 }
 .ph-intro[hidden] {
   display: none;
@@ -516,9 +780,11 @@ html.intro-open .enter {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: repeating-conic-gradient(currentColor 0% 25%, transparent 0% 50%);
-  background-size: 16px 16px;
-  opacity: 0.06;
+  background-image:
+    linear-gradient(currentColor 1px, transparent 1px),
+    linear-gradient(90deg, currentColor 1px, transparent 1px);
+  background-size: 30px 30px;
+  opacity: 0.07;
   pointer-events: none;
 }
 .intro-scene > * {
@@ -534,9 +800,9 @@ html.intro-open .enter {
   opacity: 0;
   transform: translateY(-32px);
 }
-.intro-scene--black { background: var(--ph-black); color: var(--ph-cream); }
+.intro-scene--black { background: var(--background); color: var(--foreground); }
 .intro-scene--yellow { background: var(--ph-yellow); color: var(--ph-black); }
-.intro-scene--cream { background: var(--ph-cream); color: var(--ph-black); }
+.intro-scene--cream { background: var(--card); color: var(--card-foreground); }
 .intro-scene--purple { background: var(--ph-purple); color: var(--ph-cream); }
 .intro-scene--pink { background: var(--ph-pink); color: var(--ph-black); }
 .intro-kicker {
@@ -553,7 +819,7 @@ html.intro-open .enter {
   font-family: var(--ph-font-pixel);
   font-size: clamp(2.5rem, 7vw, 5.75rem);
   font-weight: 400;
-  line-height: 0.88;
+  line-height: 0.85;
   letter-spacing: 0;
   text-wrap: balance;
 }
@@ -572,7 +838,7 @@ html.intro-open .enter {
   line-height: 0.9;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  color: var(--ph-yellow);
+  color: var(--primary);
 }
 .intro-share {
   margin: 0;
@@ -603,15 +869,15 @@ html.intro-open .enter {
 
 /* Dramatic opener: flash, glider slam, wordmark, rule, presents. */
 .intro-scene--curtain::before {
-  background-size: 20px 20px;
-  opacity: 0.12;
+  background-size: 30px 30px;
+  opacity: 0.1;
 }
 .intro-scene--curtain::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 3;
-  background: var(--ph-cream);
+  background: var(--ph-yellow);
   opacity: 0;
   pointer-events: none;
 }
@@ -653,7 +919,7 @@ html.intro-open .enter {
   display: block;
   width: clamp(80px, 18vw, 180px);
   height: 4px;
-  background: var(--ph-yellow);
+  background: var(--primary);
   transform: scaleX(0);
   transform-origin: center;
 }
@@ -700,13 +966,14 @@ html.intro-open .enter {
 }
 .intro-track {
   width: min(520px, 80vw);
-  height: 18px;
-  border: 1px solid currentColor;
+  height: 20px;
+  border: 2px solid currentColor;
+  background: var(--muted);
   overflow: hidden;
 }
 .intro-track-fill {
   height: 100%;
-  background: var(--ph-yellow);
+  background: var(--primary);
   transform: scaleX(0);
   transform-origin: left center;
 }
@@ -756,7 +1023,9 @@ html.intro-open .enter {
   align-items: center;
   gap: 14px;
   padding: 10px 14px;
-  border: 1px solid currentColor;
+  border: 2px solid currentColor;
+  background: var(--background);
+  color: var(--foreground);
   text-align: left;
   opacity: 0;
 }
@@ -789,15 +1058,15 @@ html.intro-open .enter {
 }
 .intro-btn {
   display: inline-flex;
-  min-height: 44px;
+  min-height: 48px;
   align-items: center;
   justify-content: center;
-  padding: 0 24px;
-  border: 1px solid currentColor;
+  padding: 0 28px;
+  border: 2px solid currentColor;
   background: transparent;
   color: inherit;
   font-family: var(--ph-font-mono);
-  font-size: 18px;
+  font-size: clamp(1rem, 2vw, 1.125rem);
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -806,11 +1075,9 @@ html.intro-open .enter {
 }
 .intro-btn:hover,
 .intro-btn:focus-visible {
-  background: var(--ph-black);
-  color: var(--ph-cream);
+  background: var(--foreground);
+  color: var(--background);
 }
-.intro-scene--black .intro-btn:hover,
-.intro-scene--black .intro-btn:focus-visible,
 .intro-scene--purple .intro-btn:hover,
 .intro-scene--purple .intro-btn:focus-visible {
   background: var(--ph-cream);
@@ -888,6 +1155,9 @@ html.intro-open .enter {
   #chart .chart-bar {
     transform: scaleY(1) !important;
   }
+  .chart-tooltip {
+    transition: none !important;
+  }
   .ph-headline[data-reveal] {
     clip-path: none !important;
   }
@@ -909,6 +1179,20 @@ html.intro-open .enter {
   .ph-intro.is-closing {
     opacity: 0;
     transform: none;
+  }
+  .loading-pixels i,
+  .loading-dots b,
+  .loading-track i,
+  .chart-skel,
+  #dashboard .dashboard-loader::before {
+    animation: none !important;
+  }
+  .loading-pixels i {
+    transform: none !important;
+  }
+  .loading-track i,
+  #dashboard .dashboard-loader::before {
+    transform: translateX(34%) !important;
   }
 }
 

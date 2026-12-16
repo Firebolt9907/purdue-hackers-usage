@@ -12,6 +12,212 @@ const tokenCount = value => Number(value) || 0;
 const parsedDay = value => new Date(`${value}T00:00:00Z`);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+// Clean interface sounds synthesized with WebAudio, so the page needs no audio
+// files. Muted from the navbar toggle; the setting persists in localStorage.
+const sfx = (() => {
+  const key = 'ph-sfx';
+  let enabled = true;
+  try { enabled = localStorage.getItem(key) !== 'off'; } catch {}
+  let unlocked = false;
+  let ctx = null;
+  let master = null;
+  const ensureContext = () => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!ctx) {
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = 0.9;
+      master.connect(ctx.destination);
+    }
+    return ctx;
+  };
+  const ensure = () => {
+    if (!enabled || !unlocked) return null;
+    const c = ensureContext();
+    if (!c) return null;
+    if (c.state === 'suspended') c.resume().catch(() => {});
+    return c;
+  };
+  const tone = (freq, start, dur, { type = 'sine', gain = 0.04, slideTo = 0 } = {}) => {
+    const c = ctx;
+    const t0 = c.currentTime + start;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(gain, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g);
+    g.connect(master);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  };
+  const play = (name) => {
+    if (!ensure()) return;
+    if (name === 'hover') tone(1320, 0, 0.035, { type: 'triangle', gain: 0.045 });
+    else if (name === 'micro') tone(1760, 0, 0.025, { type: 'triangle', gain: 0.035 });
+    else if (name === 'card') tone(1175, 0, 0.03, { type: 'triangle', gain: 0.045 });
+    else if (name === 'bar') tone(880, 0, 0.045, { type: 'triangle', gain: 0.075 });
+    else if (name === 'tooltip') tone(1568, 0, 0.03, { gain: 0.05 });
+    else if (name === 'section') tone(1046, 0, 0.055, { type: 'triangle', gain: 0.055 });
+    else if (name === 'scroll') tone(2093, 0, 0.018, { type: 'sine', gain: 0.022 });
+    else if (name === 'success') {
+      tone(880, 0, 0.08, { gain: 0.08 });
+      tone(1319, 0.06, 0.14, { gain: 0.07 });
+    } else if (name === 'error') {
+      tone(262, 0, 0.12, { type: 'triangle', gain: 0.075 });
+      tone(196, 0.09, 0.16, { type: 'triangle', gain: 0.065 });
+    } else if (name === 'click') {
+      tone(660, 0, 0.05, { type: 'triangle', gain: 0.1 });
+      tone(990, 0.035, 0.07, { type: 'triangle', gain: 0.08 });
+    } else if (name === 'toggle') {
+      tone(784, 0, 0.07, { gain: 0.09 });
+      tone(1175, 0.06, 0.09, { gain: 0.075 });
+    } else if (name === 'copy') {
+      tone(988, 0, 0.06, { gain: 0.09 });
+      tone(1319, 0.07, 0.12, { gain: 0.075 });
+    } else if (name === 'refresh') {
+      tone(523, 0, 0.16, { gain: 0.075, slideTo: 1046 });
+    } else if (name === 'intro') {
+      tone(587, 0, 0.12, { gain: 0.07 });
+    } else if (name === 'intro-curtain') {
+      tone(110, 0, 0.5, { type: 'triangle', gain: 0.14, slideTo: 55 });
+      tone(220, 0.02, 0.3, { gain: 0.07 });
+      tone(440, 0.02, 0.16, { gain: 0.07 });
+      tone(660, 0.1, 0.18, { gain: 0.065 });
+      tone(990, 0.18, 0.34, { gain: 0.06 });
+    } else if (name === 'intro-hook') {
+      tone(330, 0, 0.18, { type: 'triangle', gain: 0.1 });
+      tone(494, 0.12, 0.18, { gain: 0.08 });
+      tone(660, 0.24, 0.32, { gain: 0.08 });
+    } else if (name === 'intro-turn') {
+      tone(523, 0, 0.12, { gain: 0.08 });
+      tone(440, 0.12, 0.12, { gain: 0.075 });
+      tone(392, 0.24, 0.26, { type: 'triangle', gain: 0.085 });
+    } else if (name === 'intro-total') {
+      for (let i = 0; i < 12; i += 1) tone(660 + i * 44, i * 0.055, 0.04, { type: 'triangle', gain: 0.04 });
+      tone(1319, 0.72, 0.26, { gain: 0.09 });
+      tone(659, 0.72, 0.26, { gain: 0.05 });
+    } else if (name === 'intro-model') {
+      tone(392, 0, 0.14, { gain: 0.08 });
+      tone(587, 0.1, 0.14, { gain: 0.08 });
+      tone(784, 0.2, 0.3, { gain: 0.085 });
+      tone(1175, 0.38, 0.32, { gain: 0.055 });
+    } else if (name === 'intro-day') {
+      for (let i = 0; i < 9; i += 1) tone(440 + i * 55, 0.3 + i * 0.06, 0.045, { type: 'triangle', gain: 0.04 });
+      tone(880, 0.9, 0.28, { gain: 0.07 });
+    } else if (name === 'intro-podium') {
+      tone(523, 0.3, 0.14, { gain: 0.08 });
+      tone(659, 0.42, 0.14, { gain: 0.08 });
+      tone(784, 0.54, 0.2, { gain: 0.085 });
+      tone(1046, 0.68, 0.32, { gain: 0.065 });
+    } else if (name === 'intro-close') {
+      tone(523, 0, 0.18, { gain: 0.09 });
+      tone(659, 0.08, 0.18, { gain: 0.08 });
+      tone(784, 0.16, 0.22, { gain: 0.085 });
+      tone(1046, 0.26, 0.4, { gain: 0.09 });
+      tone(1319, 0.36, 0.46, { gain: 0.055 });
+    } else if (name === 'open') {
+      tone(392, 0, 0.1, { type: 'triangle', gain: 0.09 });
+      tone(587, 0.08, 0.14, { type: 'triangle', gain: 0.07 });
+    } else if (name === 'close') {
+      tone(587, 0, 0.1, { type: 'triangle', gain: 0.08 });
+      tone(392, 0.08, 0.14, { type: 'triangle', gain: 0.065 });
+    }
+  };
+  return {
+    play,
+    get enabled() { return enabled; },
+    setEnabled(value) {
+      enabled = value;
+      try { localStorage.setItem(key, value ? 'on' : 'off'); } catch {}
+      if (value) ensure();
+    },
+    probe() {
+      if (!enabled) return 'muted';
+      const c = ensureContext();
+      if (!c) return 'unavailable';
+      return c.state;
+    },
+    unlock() {
+      unlocked = true;
+      if (!enabled) return Promise.resolve('muted');
+      const c = ensureContext();
+      if (!c) return Promise.resolve('unavailable');
+      if (c.state === 'suspended') {
+        return c.resume().then(() => c.state).catch(() => c.state);
+      }
+      return Promise.resolve(c.state);
+    },
+  };
+})();
+
+window.addEventListener('pointerdown', () => sfx.unlock(), { once: true, capture: true, passive: true });
+window.addEventListener('keydown', () => sfx.unlock(), { once: true, capture: true });
+
+let lastHoverSound = 0;
+document.addEventListener('pointerover', (event) => {
+  const target = event.target.closest?.('a, button, summary, .model-card, .leader-row, .ph-dither-btn, [role="button"]');
+  if (!target || target.contains(event.relatedTarget)) return;
+  if (target.classList.contains('chart-column')) return;
+  const now = performance.now();
+  if (now - lastHoverSound < 45) return;
+  lastHoverSound = now;
+  sfx.play(target.classList.contains('model-card') || target.classList.contains('leader-row') ? 'card' : 'hover');
+});
+
+document.addEventListener('toggle', (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLDetailsElement)) return;
+  sfx.play(target.open ? 'open' : 'close');
+}, true);
+
+let lastScrollTickY = scrollY;
+let lastScrollSound = 0;
+addEventListener('scroll', () => {
+  const now = performance.now();
+  if (now - lastScrollSound < 70) return;
+  if (Math.abs(scrollY - lastScrollTickY) < 90) return;
+  lastScrollTickY = scrollY;
+  lastScrollSound = now;
+  sfx.play('scroll');
+}, { passive: true });
+document.addEventListener('click', (event) => {
+  const target = event.target.closest?.('button, a, summary');
+  if (!target) return;
+  if (target.hasAttribute('data-ph-sfx-toggle')) return;
+  if (target.hasAttribute('data-ph-theme-toggle')) { sfx.play('toggle'); return; }
+  if (target.closest('.copy-btn')) { sfx.play('copy'); return; }
+  if (target.closest('#refresh')) { sfx.play('refresh'); return; }
+  if (target.closest('#back-to-top, #replay-intro, #intro-skip')) { sfx.play('toggle'); return; }
+  sfx.play('click');
+});
+
+const sfxToggles = [...document.querySelectorAll('[data-ph-sfx-toggle]')];
+const syncSfxToggles = () => {
+  const on = sfx.enabled;
+  for (const button of sfxToggles) {
+    button.setAttribute('aria-pressed', String(on));
+    button.setAttribute('aria-label', on ? 'Mute sound effects' : 'Enable sound effects');
+    button.title = on ? 'Sound effects on' : 'Sound effects off';
+    button.querySelector('[data-sfx-icon="on"]')?.toggleAttribute('hidden', !on);
+    button.querySelector('[data-sfx-icon="off"]')?.toggleAttribute('hidden', on);
+    const label = button.querySelector('[data-sfx-label]');
+    if (label) label.textContent = on ? 'Sound on' : 'Sound off';
+  }
+};
+for (const button of sfxToggles) {
+  button.addEventListener('click', () => {
+    sfx.setEnabled(!sfx.enabled);
+    syncSfxToggles();
+    if (sfx.enabled) sfx.play('toggle');
+  });
+}
+syncSfxToggles();
+
 // Ease-out cubic-bezier(0.23, 1, 0.32, 1), sampled exactly for count-up text.
 const easeOut = (() => {
   const x1 = 0.23, y1 = 1, x2 = 0.32, y2 = 1;
@@ -145,7 +351,9 @@ function updateScrollUi() {
     }
   }
   if (nextActive !== activeSection) {
+    const hadSection = Boolean(activeSection);
     activeSection = nextActive;
+    if (hadSection) sfx.play('section');
     for (const link of spyLinks) {
       if (link.getAttribute('href') === `#${activeSection}`) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
@@ -352,7 +560,74 @@ function renderModels(models, total) {
 }
 
 const chartNode = el('chart');
+const chartTooltip = el('chart-tooltip');
 let chartInView = false;
+let tooltipPinned = false;
+
+function hideChartTooltip() {
+  if (!chartTooltip) return;
+  chartTooltip.hidden = true;
+  tooltipPinned = false;
+  chartNode.querySelectorAll('.chart-column.is-active').forEach(node => node.classList.remove('is-active'));
+}
+
+function showChartTooltip(column, day) {
+  if (!chartTooltip) return;
+  const panel = chartTooltip.parentElement;
+  const total = tokenCount(day.total);
+  chartTooltip.replaceChildren();
+  const heading = document.createElement('span');
+  heading.className = 'chart-tooltip__date';
+  heading.textContent = date.format(parsedDay(day.label));
+  const totalLine = document.createElement('strong');
+  totalLine.className = 'chart-tooltip__total';
+  totalLine.textContent = `${exact.format(total)} tokens`;
+  const rows = document.createElement('div');
+  rows.className = 'chart-tooltip__rows';
+  for (const [label, value] of [
+    ['Input', day.input],
+    ['Cache reads', day.cache_read],
+    ['Output', day.output],
+    ['Cumulative', day.cumulative],
+  ]) {
+    if (value == null) continue;
+    const row = document.createElement('div');
+    row.className = 'chart-tooltip__row';
+    const name = document.createElement('span');
+    name.textContent = label;
+    const amount = document.createElement('span');
+    amount.textContent = compact.format(tokenCount(value));
+    row.append(name, amount);
+    rows.append(row);
+  }
+  chartTooltip.append(heading, totalLine, rows);
+  chartTooltip.hidden = false;
+  chartNode.querySelectorAll('.chart-column.is-active').forEach(node => node.classList.remove('is-active'));
+  column.classList.add('is-active');
+  const panelRect = panel.getBoundingClientRect();
+  const chartRect = chartNode.getBoundingClientRect();
+  const barRect = column.firstElementChild.getBoundingClientRect();
+  const columnRect = column.getBoundingClientRect();
+  const width = chartTooltip.offsetWidth;
+  const height = chartTooltip.offsetHeight;
+  let x = columnRect.left + columnRect.width / 2 - panelRect.left;
+  x = Math.max(width / 2 + 8, Math.min(panelRect.width - width / 2 - 8, x));
+  const minTop = chartRect.top - panelRect.top + 4;
+  const maxTop = chartRect.bottom - panelRect.top - height - 4;
+  let y = barRect.top - panelRect.top - height - 8;
+  if (y < minTop) y = minTop;
+  y = Math.min(Math.max(8, y), Math.max(8, maxTop));
+  chartTooltip.style.left = `${Math.round(x)}px`;
+  chartTooltip.style.top = `${Math.round(y)}px`;
+}
+
+document.addEventListener('pointerdown', (event) => {
+  if (tooltipPinned && !event.target.closest?.('.chart-column')) hideChartTooltip();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') hideChartTooltip();
+});
+window.addEventListener('resize', hideChartTooltip);
 
 // The column counts up in cells too: one step is three of its 6px dither blocks.
 function cellChart() {
@@ -385,6 +660,7 @@ if ('IntersectionObserver' in window) {
 
 function renderActivity(days) {
   const chart = el('chart');
+  hideChartTooltip();
   chart.replaceChildren();
   const recent = days.slice().sort((a, b) => a.label.localeCompare(b.label)).slice(-30);
   if (!recent.length) {
@@ -403,12 +679,30 @@ function renderActivity(days) {
     column.className = 'chart-column flex h-full min-w-0 flex-1 items-end';
     column.tabIndex = 0;
     column.setAttribute('aria-label', `${date.format(parsedDay(day.label))}: ${exact.format(tokenCount(day.total))} tokens`);
-    column.title = `${date.format(parsedDay(day.label))}: ${exact.format(tokenCount(day.total))} tokens`;
     bar.className = 'chart-bar w-full min-h-[2px] bg-foreground transition-colors hover:bg-ph-purple dark:hover:bg-ph-yellow';
     bar.style.height = `${tokenCount(day.total) / max * 100}%`;
     bar.style.setProperty('--bar-i', String(index));
     column.append(bar);
     chart.append(column);
+    column.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'touch') return;
+      showChartTooltip(column, day);
+      sfx.play('bar');
+    });
+    column.addEventListener('pointerleave', () => {
+      if (!tooltipPinned) hideChartTooltip();
+    });
+    column.addEventListener('focus', () => { showChartTooltip(column, day); sfx.play('tooltip'); });
+    column.addEventListener('blur', () => { if (!tooltipPinned) hideChartTooltip(); });
+    column.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (tooltipPinned && column.classList.contains('is-active')) {
+        hideChartTooltip();
+      } else {
+        tooltipPinned = true;
+        showChartTooltip(column, day);
+      }
+    });
   });
   el('first-day').textContent = shortDate.format(parsedDay(recent[0].label));
   el('last-day').textContent = shortDate.format(parsedDay(recent.at(-1).label));
@@ -460,13 +754,20 @@ async function refresh() {
     statsReady.resolve(stats);
     render(stats);
     el('connection').textContent = 'Live data';
+    sfx.play('success');
   } catch (error) {
+    sfx.play('error');
     statsReady.resolve(null);
     el('connection').textContent = 'Connection failed';
     el('date-range').textContent = 'Could not load usage. Try refresh.';
-    if (el('model-list').children.length === 1 && el('model-list').firstElementChild?.classList.contains('empty')) {
-      el('model-list').firstElementChild.textContent = 'Usage is unavailable. Try refresh.';
-      el('chart').firstElementChild.textContent = 'Activity is unavailable. Try refresh.';
+    const modelList = el('model-list');
+    if (modelList.querySelector('.loading-state')) setMessage(modelList, 'Usage is unavailable. Try refresh.');
+    const chart = el('chart');
+    if (chart.querySelector('.chart-loading')) {
+      const message = document.createElement('p');
+      message.className = 'empty py-12 text-sm';
+      message.textContent = 'Activity is unavailable. Try refresh.';
+      chart.replaceChildren(message);
     }
     console.error('Unable to load public usage:', error);
   } finally {
@@ -623,7 +924,11 @@ for (const navbar of document.querySelectorAll('[data-ph-navbar]')) {
     document.documentElement.style.overflow = open ? 'hidden' : '';
   };
   setMenu(false);
-  toggle.addEventListener('click', () => setMenu(toggle.getAttribute('aria-expanded') !== 'true'));
+  toggle.addEventListener('click', () => {
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    setMenu(open);
+    sfx.play(open ? 'open' : 'close');
+  });
   menu.addEventListener('click', (event) => {
     if (event.target.closest('a')) setMenu(false);
   });
@@ -674,7 +979,7 @@ const toggleTheme = (button) => {
 for (const button of document.querySelectorAll('[data-ph-theme-toggle]')) {
   button.addEventListener('click', () => toggleTheme(button));
   button.addEventListener('auxclick', (event) => {
-    if (event.button === 1) setTheme(null);
+    if (event.button === 1) { setTheme(null); sfx.play('toggle'); }
   });
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(getTheme()));
@@ -723,14 +1028,15 @@ const introSeenKey = 'ph-intro-seen';
 let introRun = 0;
 let introCloseTimer = 0;
 
-const gliderHtml = '<svg viewBox="0 0 3 3" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><rect x="1" y="0" width="1" height="2" fill="currentColor"/><rect x="2" y="1" width="1" height="2" fill="currentColor"/><rect x="0" y="2" width="1" height="1" fill="currentColor"/></svg>';
-
 function hasSeenIntro() {
-  try { return sessionStorage.getItem(introSeenKey) === '1'; } catch { return false; }
+  try { return localStorage.getItem(introSeenKey) === '1'; } catch { return false; }
 }
 function markIntroSeen() {
-  try { sessionStorage.setItem(introSeenKey, '1'); } catch {}
+  try { localStorage.setItem(introSeenKey, '1'); } catch {}
 }
+
+const gliderHtml = '<svg viewBox="0 0 3 3" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><rect x="1" y="0" width="1" height="2" fill="currentColor"/><rect x="2" y="1" width="1" height="2" fill="currentColor"/><rect x="0" y="2" width="1" height="1" fill="currentColor"/></svg>';
+
 function setPageInert(inert) {
   for (const node of document.querySelectorAll('body > *:not(#intro)')) {
     if (node.tagName === 'SCRIPT' || node.tagName === 'STYLE') continue;
@@ -759,6 +1065,7 @@ function createScene(tone) {
 
 function sceneCurtain() {
   const scene = createScene('black');
+  scene.dataset.kind = 'curtain';
   scene.classList.add('intro-scene--curtain');
   scene.innerHTML = `<div class="intro-curtain-content">${gliderHtml}<h2 class="intro-curtain-title intro-anim" style="--i: 1">Purdue Hackers</h2><span class="intro-curtain-rule" aria-hidden="true"></span><p class="intro-curtain-presents intro-anim" style="--i: 3">Presents</p></div>`;
   scene.querySelector('svg').classList.add('intro-curtain-glider');
@@ -766,16 +1073,19 @@ function sceneCurtain() {
 }
 function sceneHook() {
   const scene = createScene('yellow');
+  scene.dataset.kind = 'hook';
   scene.innerHTML = `<h2 class="intro-title intro-anim" style="--i: 0">Unlimited<br>Antigravity.</h2>`;
   return scene;
 }
 function sceneTurn() {
   const scene = createScene('cream');
+  scene.dataset.kind = 'turn';
   scene.innerHTML = '<p class="intro-kicker intro-anim" style="--i: 0">So we did the math</p><h2 class="intro-title intro-anim" style="--i: 1">We counted<br>every token.</h2>';
   return scene;
 }
 function sceneTotal(total, contributors) {
   const scene = createScene('black');
+  scene.dataset.kind = 'total';
   const number = makeEl('p', 'intro-number intro-pop', '0');
   number.id = 'intro-total';
   scene.append(
@@ -791,6 +1101,7 @@ function sceneTopModel(models) {
   const sum = sorted.reduce((acc, model) => acc + tokenCount(model.total), 0) || 1;
   const share = Math.min(100, tokenCount(top.total) / sum * 100);
   const scene = createScene('purple');
+  scene.dataset.kind = 'model';
   const track = addAnim(makeEl('div', 'intro-track'), 3);
   const fill = makeEl('div', 'intro-track-fill');
   fill.style.width = `${Math.max(share, 1)}%`;
@@ -809,6 +1120,7 @@ function sceneBusiestDay(days) {
   const max = Math.max(...recent.map(day => tokenCount(day.total)), 1);
   const peak = recent.reduce((best, day) => tokenCount(day.total) > tokenCount(best.total) ? day : best, recent[0]);
   const scene = createScene('pink');
+  scene.dataset.kind = 'day';
   const bars = makeEl('div', 'intro-days');
   bars.setAttribute('aria-hidden', 'true');
   recent.forEach((day, index) => {
@@ -829,6 +1141,7 @@ function scenePodium(leaders) {
   const top = leaders.slice().sort((a, b) => tokenCount(b.total) - tokenCount(a.total)).slice(0, 3);
   if (!top.length) return null;
   const scene = createScene('cream');
+  scene.dataset.kind = 'podium';
   const list = makeEl('div', 'intro-podium');
   top.forEach((leader, index) => {
     const row = makeEl('div', 'intro-podium-row');
@@ -849,7 +1162,8 @@ function scenePodium(leaders) {
 }
 function sceneClose() {
   const scene = createScene('black');
-  scene.innerHTML = `${gliderHtml}<h2 class="intro-title intro-anim" style="--i: 1">AGY usage<span style="color: var(--ph-yellow)">.</span></h2>`;
+  scene.dataset.kind = 'close';
+  scene.innerHTML = `${gliderHtml}<h2 class="intro-title intro-anim" style="--i: 1">AGY usage<span class="intro-dot">.</span></h2>`;
   scene.querySelector('svg').classList.add('intro-glider');
   const button = addAnim(makeEl('button', 'intro-btn', 'See the dashboard'), 2);
   button.type = 'button';
@@ -868,9 +1182,16 @@ function showScene(scenes, index) {
   });
   const tone = scenes[index]?.dataset.tone || 'black';
   intro.dataset.tone = tone;
-  const dark = tone === 'black' || tone === 'purple';
-  intro.style.setProperty('--intro-ink', dark ? 'var(--ph-cream)' : 'var(--ph-black)');
-  intro.style.setProperty('--intro-solid', dark ? 'var(--ph-black)' : 'var(--ph-cream)');
+  if (tone === 'black' || tone === 'cream') {
+    intro.style.setProperty('--intro-ink', 'var(--foreground)');
+    intro.style.setProperty('--intro-solid', 'var(--background)');
+  } else if (tone === 'purple') {
+    intro.style.setProperty('--intro-ink', 'var(--ph-cream)');
+    intro.style.setProperty('--intro-solid', 'var(--ph-black)');
+  } else {
+    intro.style.setProperty('--intro-ink', 'var(--ph-black)');
+    intro.style.setProperty('--intro-solid', 'var(--ph-cream)');
+  }
 }
 
 function setProgress(value, ms) {
@@ -884,7 +1205,6 @@ function closeIntro() {
   clearTimeout(introCloseTimer);
   document.documentElement.classList.remove('intro-open');
   setPageInert(false);
-  markIntroSeen();
   armHeadings();
   // the curtain lifts and the headline is drawn in its columns: the intro hands off to
   // the sentence it was announcing, starting once the curtain has cleared the headline
@@ -910,13 +1230,14 @@ function closeIntro() {
 function startStaticIntro({ force = false } = {}) {
   if (!intro || !intro.hidden) return;
   if (!force && hasSeenIntro()) return;
+  markIntroSeen();
   clearTimeout(introCloseTimer);
   introRun += 1;
   introStage.replaceChildren();
   intro.classList.remove('is-closing');
   intro.classList.add('is-static');
-  intro.style.setProperty('--intro-ink', 'var(--ph-cream)');
-  intro.style.setProperty('--intro-solid', 'var(--ph-black)');
+  intro.style.setProperty('--intro-ink', 'var(--foreground)');
+  intro.style.setProperty('--intro-solid', 'var(--background)');
   introProgress.style.transition = 'none';
   introProgress.style.transform = 'scaleX(1)';
   const scene = createScene('black');
@@ -935,11 +1256,12 @@ function startStaticIntro({ force = false } = {}) {
 
 async function startIntro({ force = false } = {}) {
   if (!intro || !intro.hidden) return;
+  if (!force && hasSeenIntro()) return;
   if (reducedMotion.matches) {
     startStaticIntro({ force });
     return;
   }
-  if (!force && hasSeenIntro()) return;
+  markIntroSeen();
   clearTimeout(introCloseTimer);
   introRun += 1;
   const run = introRun;
@@ -951,11 +1273,16 @@ async function startIntro({ force = false } = {}) {
   document.documentElement.classList.add('intro-open');
   setPageInert(true);
   introSkip.focus({ preventScroll: true });
+  // Try to start audio now; if the browser blocks it, the first click or key
+  // during the intro unlocks sound for the remaining scenes.
+  sfx.unlock();
 
   const scenes = [sceneCurtain(), sceneHook(), sceneTurn()];
   const beat = async (index, ms, onEnter) => {
     if (run !== introRun) return false;
     showScene(scenes, index);
+    const kind = scenes[index]?.dataset.kind;
+    if (kind) sfx.play(`intro-${kind}`);
     setProgress(Math.min(1, (index + 1) / Math.max(scenes.length, 8)), ms);
     if (onEnter) onEnter();
     await new Promise(resolve => setTimeout(resolve, ms));
