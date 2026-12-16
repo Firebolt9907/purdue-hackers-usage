@@ -50,13 +50,26 @@ def save(c):
     CFG.chmod(0o600)
 
 
-def jl(path):
-    with open(path, errors="ignore") as f:
-        for line in f:
-            try:
-                yield json.loads(line)
-            except ValueError:
-                pass
+def transcript_lines(logs):
+    for name in ("transcript_full", "transcript"):
+        mirror = logs / f"{name}.jsonl"
+        files = [mirror] if mirror.is_file() else sorted((logs / "chunks" / name).glob("*.jsonl"))
+        if files:
+            break
+    # Chunks are byte slices and can split a JSON line or UTF-8 character.
+    pending = b""
+    for path in files:
+        with path.open("rb") as f:
+            for line in f:
+                if pending:
+                    line = pending + line
+                    pending = b""
+                if line.endswith(b"\n"):
+                    yield line
+                else:
+                    pending = line
+    if pending:
+        yield pending
 
 
 class Agg:
@@ -72,65 +85,34 @@ class Agg:
 GEM = Path(os.environ.get("GEMINI_HOME", HOME / ".gemini"))
 
 
-def _electron_dir():
-    if sys.platform == "darwin":
-        return HOME / "Library/Application Support/Antigravity"
-    if sys.platform.startswith("win"):
-        return Path(os.environ.get("APPDATA", HOME / "AppData/Roaming")) / "Antigravity"
-    return Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "Antigravity"
-
-
-AUTH_RE = re.compile(r"applyAuthResult: email=([^\s,]+)")
-# Surfaces share one Go backend but keep separate data dirs and separate sign-ins:
-#   CLI (agy):        ~/.gemini/antigravity-cli   account from its glog logs
-#   Desktop app 2.x:  ~/.gemini/antigravity       account from Electron app_storage.json / language_server.log
-#   ACP (e.g. T3):    ~/.gemini/antigravity-acp & ~/.t3/userdata/providers/antigravity/*/antigravity-acp
-def _acp_roots():
-    roots = [GEM / "antigravity-acp"]
-    roots.extend(Path(p) for p in sorted(glob.glob(str(HOME / ".t3/userdata/providers/antigravity/*/antigravity-acp"))))
-    return [r for r in roots if r.exists()]
-
-
-SURFACES = {
-    "agy": dict(data=GEM / "antigravity-cli", logs=[GEM / "antigravity-cli/log/*.log"]),
-    "antigravity-app": dict(data=GEM / "antigravity", logs=[_electron_dir() / "logs/language_server.log",
-                                                           HOME / "Library/Logs/Antigravity/language_server.log"]),
-    "antigravity-acp": dict(roots=_acp_roots),
+SOURCES = {
+    "antigravity-app": GEM / "antigravity",
+    "agy": GEM / "antigravity-cli",
+    "antigravity-acp": GEM / "antigravity-acp",
 }
+ACP = "antigravity-acp"
+NO_USAGE = "No usage selected. Press D in the TUI or run `python3 tokenpulse.py purdue-period --help`."
+DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
-def _account_from_logs(log_globs):
-    files = [p for g in log_globs for p in glob.glob(str(g))]
-    for p in sorted(files, key=os.path.getmtime, reverse=True):
-        try:
-            m = AUTH_RE.findall(open(p, errors="ignore").read())
-        except OSError:
-            continue
-        if m:
-            return m[-1].lower()
-    return ""
+def usage_roots():
+    """Return local period keys mapped to (upload source, data directory)."""
+    roots = {source: (source, path) for source, path in SOURCES.items()}
+    for path in sorted((HOME / ".t3/userdata/providers/antigravity").glob(f"*/{ACP}")):
+        if path.is_dir():
+            roots[f"{ACP}/{path.parent.name}"] = (ACP, path)
+    return roots
 
 
-def surface_account(name):
-    """Email the surface is signed in as, read locally from its own files; never transmitted."""
-    sf = SURFACES[name]
-    if "roots" in sf:
-        fallback = ""
-        for root in sf["roots"]():
-            em = _account_from_logs([root / "log/*.log"])
-            if is_purdue(em):
-                return em
-            if em and not fallback:
-                fallback = em
-        return fallback
-    if name == "antigravity-app":
+def utc_timestamp(raw):
+    if isinstance(raw, str):
         try:
             value = datetime.fromisoformat(raw[:-1] + "+00:00" if raw.endswith("Z") else raw)
             if value.tzinfo is not None:
                 return value.astimezone(timezone.utc)
         except (ValueError, OverflowError):
             pass
-    return _account_from_logs(sf["logs"])
+    return None
 
 
 def parse_periods(text):
@@ -149,7 +131,8 @@ def parse_periods(text):
     return periods
 
 
-def _collect_root(steps, root):
+def collect_root(a, source, root, periods, seen_acp):
+    steps = {}
     db = root / "token-stats.db"  # optional: written by wrappers that outlive `agy conversations clean`
     if db.exists():
         try:
@@ -159,38 +142,29 @@ def _collect_root(steps, root):
                     steps[(conv, idx)] = (ts, model, i or 0, cr or 0, o or 0)
         except sqlite3.Error:
             pass
-    for p in glob.glob(str(root / "brain/*/.system_generated/logs/transcript_full.jsonl")):
-        conv = Path(p).parts[-4]
-        for e in jl(p):
-            if "input_tokens" in e:
-                steps[(conv, e.get("step_index", 0))] = (
-                    e.get("created_at", ""), e.get("model"), e.get("input_tokens", 0),
-                    e.get("cache_read_tokens", 0), e.get("output_tokens", 0))
+    for logs in root.glob("brain/*/.system_generated/logs"):
+        conv = logs.parent.parent.name
+        for line in transcript_lines(logs):
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(e, dict) and "input_tokens" in e and isinstance(e.get("step_index"), int):
+                steps[(conv, e["step_index"])] = (
+                    e.get("created_at"), e.get("model"), e.get("input_tokens") or 0,
+                    e.get("cache_read_tokens") or 0, e.get("output_tokens") or 0)
+    for key, (ts, model, i, cr, o) in steps.items():
+        at = utc_timestamp(ts)
+        if at is None or (periods is not None and not any(start <= at < end for start, end in periods)):
+            continue
+        if seen_acp is not None and source == ACP:
+            if key in seen_acp:
+                continue
+            seen_acp.add(key)
+        a.add(source, at.date().isoformat(), model if model != "?" else None, i, cr, 0, o)
 
 
-def collect_surface(a, name):
-    """Add one surface's usage iff that surface is signed in with a purdue.edu account."""
-    sf = SURFACES[name]
-    steps = {}
-    if "roots" in sf:
-        matched = False
-        for root in sf["roots"]():
-            if is_purdue(_account_from_logs([root / "log/*.log"])):
-                matched = True
-                _collect_root(steps, root)
-        if not matched:
-            return False
-    else:
-        if not is_purdue(surface_account(name)):
-            return False
-        _collect_root(steps, sf["data"])
-    for ts, model, i, cr, o in steps.values():
-        if ts[:10]:
-            a.add(name, ts[:10], model if model not in (None, "?") else "unknown", i, cr, 0, o)
-    return True
-
-
-def build(cfg):
+def build(cfg, *, local=False):
     a = Agg()
     seen_acp = set()
     confirmed = cfg.get("purdue_periods", {})
@@ -218,6 +192,33 @@ def cmd_setup(args):
     c["username"] = u.strip()
     save(c)
     print(f"saved {CFG}\nusername: {c['username']}")
+
+
+def set_purdue_periods(cfg, source, text):
+    parse_periods(text)
+    cfg.setdefault("purdue_periods", {})[source] = text
+    save(cfg)
+
+
+def cmd_purdue_period(args):
+    cfg = load()
+    roots = usage_roots()
+    if args.source is None:
+        if args.clear:
+            sys.exit("Specify the source or profile to clear.")
+        for scope in roots:
+            print(scope)
+        return
+    if args.source not in roots and args.source not in cfg.get("purdue_periods", {}):
+        sys.exit("Unknown source or profile. Run `python3 tokenpulse.py purdue-period` to list choices.")
+    if args.ranges is None and not args.clear:
+        print(cfg.get("purdue_periods", {}).get(args.source) or "No confirmed periods.")
+        return
+    try:
+        set_purdue_periods(cfg, args.source, "" if args.clear else args.ranges)
+    except ValueError as exc:
+        sys.exit(str(exc))
+    print("Saved locally. Run `python3 tokenpulse.py preview` before sending.")
 
 
 def cmd_preview(args):
