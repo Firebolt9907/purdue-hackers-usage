@@ -5,17 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="software">
-  <meta name="theme-color" content="#dfdedb">
+  <meta name="theme-color" content="#fffbf1">
   <meta name="description" content="Live community Antigravity token usage collected by Purdue Hackers.">
-  <meta property="og:title" content="Antigravity usage | Tokenpulse">
+  <meta property="og:title" content="AGY usage | Purdue Hackers">
   <meta property="og:description" content="Live community token usage collected by Purdue Hackers.">
   <meta property="og:type" content="website">
-  <title>Antigravity usage | Tokenpulse</title>
+  <title>AGY usage | Purdue Hackers</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600;700&family=Silkscreen&display=swap" rel="stylesheet">
+  <link rel="icon" href="https://www.purduehackers.com/glider.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/motion/motion.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="purdue.css">
   <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
   <script type="module" src="assets/motion/motion.js"></script>
   <script type="module" src="app.js"></script>
@@ -24,8 +26,8 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
     <div class="wrap topbar-inner">
-      <a class="brand" href="#main" aria-label="Tokenpulse home"><span class="brand-mark">t</span><span>tokenpulse<span class="brand-dot">.</span></span></a>
-      <nav aria-label="Main navigation"><a href="#models">Models</a><a href="#activity">Activity</a><a href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage">GitHub <span aria-hidden="true">↗</span></a></nav>
+      <a class="brand" href="https://www.purduehackers.com/" aria-label="Purdue Hackers home"><span class="brand-mark"><img src="https://www.purduehackers.com/glider.svg" alt=""></span><span>Purdue Hackers</span></a>
+      <nav aria-label="Main navigation"><a href="#models">Models</a><a href="#activity">Activity</a><a href="#contribute">Add usage</a><a href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage">GitHub <span aria-hidden="true">↗</span></a></nav>
       <span class="header-note">Purdue Hackers <span>/</span> Community</span>
     </div>
   </header>
@@ -33,7 +35,7 @@
     <section class="hero" data-enter>
       <div class="wrap hero-inner">
         <div class="intro">
-          <div class="intro-copy"><p class="overline"><span class="status-dot"></span> Community usage <span class="overline-divider">/</span> Antigravity</p><h1>Every token<br><span>tells a story.</span></h1><p class="lede">A live look at Antigravity usage shared by the Purdue Hackers community.</p></div>
+          <div class="intro-copy"><p class="overline"><span class="status-dot"></span> Purdue Hackers <span class="overline-divider">/</span> Community usage</p><h1>AGY<br><span>usage.</span></h1><p class="lede">A live look at Antigravity usage shared by the Purdue Hackers community.</p></div>
           <div class="intro-side"><span class="edition">THE COMMUNITY METER</span><span class="edition-number">↗</span><p>Collected across the CLI<br>and desktop app.</p></div>
         </div>
         <div class="dashboard" aria-busy="true" id="dashboard">
@@ -59,8 +61,10 @@
         <p class="section-note">Days with no reported activity are not shown. Data may arrive after the day it was generated.</p>
       </div>
     </section>
-    <section class="section about-section"><div class="wrap about-inner"><div><p class="section-kicker">About this data</p><h2>Shared counts.<br><span>Private conversations.</span></h2></div><div class="about-copy"><p>Tokenpulse collects token counts from eligible Purdue Antigravity accounts. Prompts, responses, email addresses, and file paths stay on the contributor's device.</p><p>These are community totals, not a leaderboard or an individual usage report. Counts depend on what contributors have sent.</p><a class="text-link" href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage">Read how collection works <span aria-hidden="true">↗</span></a></div></div></section>
+    <section id="contribute" class="section contribute-section"><div class="wrap contribute-inner"><div><p class="section-kicker">Join the count</p><h2>Add your<br>AGY usage<span class="brand-dot">.</span></h2><p>Share your token counts with the community from your own computer.</p></div><div class="contribute-steps"><p>Sign in to Antigravity with a Purdue account, then run this in a terminal:</p><pre><code>git clone https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage
+python3 purdue-hackers-antigravity-usage/tokenpulse.py</code></pre><p>Choose a username when prompted. Press <kbd>P</kbd> to preview your counts and <kbd>S</kbd> to send them.</p><p>Only token counts are shared. Your prompts, responses, email address, and file paths stay on your device.</p><a class="text-link" href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage#contributor-usage-one-command">Read contributor instructions ↗</a></div></div></section>
+    <section class="section about-section"><div class="wrap about-inner"><div><p class="section-kicker">About this data</p><h2>Shared counts.<br><span>Private conversations.</span></h2></div><div class="about-copy"><p>The collector gathers token counts from eligible Purdue Antigravity accounts. Prompts, responses, email addresses, and file paths stay on the contributor's device.</p><p>These are community totals, not a leaderboard or an individual usage report. Counts depend on what contributors have sent.</p><a class="text-link" href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage">Read how collection works <span aria-hidden="true">↗</span></a></div></div></section>
   </main>
-  <footer><div class="wrap footer-inner"><span class="footer-brand">tokenpulse<span class="brand-dot">.</span></span><p>Made for the Purdue Hackers community.</p><a href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage">View the project <span aria-hidden="true">↗</span></a></div></footer>
+  <footer><div class="wrap footer-inner"><a class="footer-brand" href="https://www.purduehackers.com/">Purdue Hackers</a><p>AGY usage, shared by the community.</p><a href="https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage">View the project <span aria-hidden="true">↗</span></a></div></footer>
 </body>
 </html>

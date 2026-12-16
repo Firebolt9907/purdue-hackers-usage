@@ -16,6 +16,7 @@ function setCount(id, value) {
 
 function renderModels(models, total) {
   const container = el('model-list');
+  const wasExpanded = container.querySelector('details')?.open || false;
   container.replaceChildren();
   if (!models.length) {
     container.textContent = 'No model usage has been reported yet.';
@@ -23,7 +24,17 @@ function renderModels(models, total) {
     return;
   }
   container.className = '';
-  for (const model of models) {
+  const more = document.createElement('details');
+  more.className = 'more-models';
+  more.open = wasExpanded;
+  const summary = document.createElement('summary');
+  const updateSummary = () => {
+    summary.textContent = more.open ? 'Show fewer models' : `Show ${models.length - 8} more models`;
+  };
+  updateSummary();
+  more.addEventListener('toggle', updateSummary);
+  more.append(summary);
+  for (const [index, model] of models.entries()) {
     const count = tokenCount(model.total);
     const row = document.createElement('div');
     row.className = 'model-row';
@@ -43,8 +54,9 @@ function renderModels(models, total) {
     number.className = 'count';
     number.textContent = compact.format(count);
     row.append(name, track, number);
-    container.append(row);
+    (index < 8 ? container : more).append(row);
   }
+  if (models.length > 8) container.append(more);
 }
 
 function renderActivity(days) {
