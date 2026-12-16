@@ -79,27 +79,26 @@ def _electron_dir():
 
 
 AUTH_RE = re.compile(r"applyAuthResult: email=([^\s,]+)")
-# Two surfaces share one Go backend but keep separate data dirs and separate sign-ins:
+# Surfaces share one Go backend but keep separate data dirs and separate sign-ins:
 #   CLI (agy):        ~/.gemini/antigravity-cli   account from its glog logs
 #   Desktop app 2.x:  ~/.gemini/antigravity       account from Electron app_storage.json / language_server.log
+#   ACP (e.g. T3):    ~/.gemini/antigravity-acp & ~/.t3/userdata/providers/antigravity/*/antigravity-acp
+def _acp_roots():
+    roots = [GEM / "antigravity-acp"]
+    roots.extend(Path(p) for p in sorted(glob.glob(str(HOME / ".t3/userdata/providers/antigravity/*/antigravity-acp"))))
+    return [r for r in roots if r.exists()]
+
+
 SURFACES = {
     "agy": dict(data=GEM / "antigravity-cli", logs=[GEM / "antigravity-cli/log/*.log"]),
     "antigravity-app": dict(data=GEM / "antigravity", logs=[_electron_dir() / "logs/language_server.log",
                                                            HOME / "Library/Logs/Antigravity/language_server.log"]),
+    "antigravity-acp": dict(roots=_acp_roots),
 }
 
 
-def surface_account(name):
-    """Email the surface is signed in as, read locally from its own files; never transmitted."""
-    sf = SURFACES[name]
-    if name == "antigravity-app":
-        try:
-            v = json.loads((_electron_dir() / "app_storage.json").read_text()).get("agy.onboarding.lastLoginUsername")
-            if v:
-                return str(v).strip().lower()
-        except Exception:
-            pass
-    files = [p for g in sf["logs"] for p in glob.glob(str(g))]
+def _account_from_logs(log_globs):
+    files = [p for g in log_globs for p in glob.glob(str(g))]
     for p in sorted(files, key=os.path.getmtime, reverse=True):
         try:
             m = AUTH_RE.findall(open(p, errors="ignore").read())
@@ -110,17 +109,34 @@ def surface_account(name):
     return ""
 
 
+def surface_account(name):
+    """Email the surface is signed in as, read locally from its own files; never transmitted."""
+    sf = SURFACES[name]
+    if "roots" in sf:
+        fallback = ""
+        for root in sf["roots"]():
+            em = _account_from_logs([root / "log/*.log"])
+            if is_purdue(em):
+                return em
+            if em and not fallback:
+                fallback = em
+        return fallback
+    if name == "antigravity-app":
+        try:
+            v = json.loads((_electron_dir() / "app_storage.json").read_text()).get("agy.onboarding.lastLoginUsername")
+            if v:
+                return str(v).strip().lower()
+        except Exception:
+            pass
+    return _account_from_logs(sf["logs"])
+
+
 def is_purdue(email):
     d = email.rpartition("@")[2]
     return d == "purdue.edu" or d.endswith(".purdue.edu")
 
 
-def collect_surface(a, name):
-    """Add one surface's usage iff that surface is signed in with a purdue.edu account."""
-    if not is_purdue(surface_account(name)):
-        return False
-    root = SURFACES[name]["data"]
-    steps = {}
+def _collect_root(steps, root):
     db = root / "token-stats.db"  # optional: written by wrappers that outlive `agy conversations clean`
     if db.exists():
         try:
@@ -138,6 +154,24 @@ def collect_surface(a, name):
                 steps[(conv, e.get("step_index", 0))] = (
                     e.get("created_at", ""), e.get("model"), e.get("input_tokens", 0),
                     e.get("cache_read_tokens", 0), e.get("output_tokens", 0))
+
+
+def collect_surface(a, name):
+    """Add one surface's usage iff that surface is signed in with a purdue.edu account."""
+    sf = SURFACES[name]
+    steps = {}
+    if "roots" in sf:
+        matched = False
+        for root in sf["roots"]():
+            if is_purdue(_account_from_logs([root / "log/*.log"])):
+                matched = True
+                _collect_root(steps, root)
+        if not matched:
+            return False
+    else:
+        if not is_purdue(surface_account(name)):
+            return False
+        _collect_root(steps, sf["data"])
     for ts, model, i, cr, o in steps.values():
         if ts[:10]:
             a.add(name, ts[:10], model if model not in (None, "?") else "unknown", i, cr, 0, o)
