@@ -22,6 +22,10 @@ Opens the TUI, already pointed at the collector. You're asked for a username on 
 
 Press `T` for community totals (everyone combined, by model and by day with a running total). Scripts: `tokenpulse.py stats`, `tokenpulse.py send` (idempotent upsert), `preview`, `setup --username NAME` (required before `send`). To point at your own Supabase, run `setup --url … --key …` or set `TOKENPULSE_URL` / `TOKENPULSE_KEY`.
 
+## Community dashboard
+
+`index.html` is a static dashboard that calls the public `public_stats()` Supabase function directly from the browser. Serve the repository root with `python3 -m http.server` and open `http://localhost:8000/`, or enable GitHub Pages for the repository root on the desired branch. No server-side code or service-role key is needed. To use a different project, update the public endpoint and publishable key in `app.js`; apply `supabase/schema.sql` to that project first.
+
 ## Guarantees
 - **Collector is read-only on your machine**: agy/Antigravity files are opened read-only; the only file written is `~/.config/tokenpulse/config.json` (install id, username, Supabase URL/key).
 - **Public read is cumulative totals only**: anyone can call `public_stats()` for combined totals, by model and by day. No leaderboard: usernames, install ids and per-user data are never exposed.
