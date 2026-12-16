@@ -110,7 +110,7 @@ function render(stats) {
   el('participants').textContent = `${exact.format(tokenCount(totals.users))} contributors · ${exact.format(tokenCount(totals.installs))} installs`;
   const spend = estimateSpend(stats.by_model || [], total);
   el('spend').textContent = money.format(spend.value);
-  el('spend-coverage').textContent = `${compact.format(spend.unpricedTokens)} tokens excluded without a rate mapping or outside the top-30 feed. ${money.format(spend.assumedValue)} of this estimate uses assumptions.`;
+  el('spend-coverage').textContent = `${compact.format(spend.unpricedTokens)} tokens excluded without a rate mapping or outside the top-30 feed.`;
   renderModels(stats.by_model || [], total);
   renderActivity(stats.by_day || []);
 }

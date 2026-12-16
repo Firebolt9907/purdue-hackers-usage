@@ -26,8 +26,14 @@ h1 span { color: #0067cc; }
 .dashboard-top, .dashboard-bottom { border-color: #d6d1c5; }
 .window-dot, .bar-fill, .chart-bar { background: #0067cc; }
 .metric strong, .main-stat strong { font-family: var(--font-text); font-weight: 700; }
-.refresh { border: 1px solid #171717; border-radius: 0; font-weight: 700; }
-.refresh:hover { background: #ffe53b; }
+.refresh { border: 1px solid #171717; border-radius: 0; font-weight: 700; transition: background-color 150ms ease, transform 120ms cubic-bezier(.23, 1, .32, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .refresh:not(:disabled):hover { background: #ffe53b; transform: translateY(-1px); }
+}
+.refresh:not(:disabled):active { transform: scale(.985); }
+@media (prefers-reduced-motion: reduce) {
+  .refresh:not(:disabled):hover, .refresh:not(:disabled):active { transform: none; }
+}
 .models-section { background: #fffbf1; }
 .spend-summary { display: flex; gap: 32px; align-items: center; justify-content: space-between; padding: 20px 24px; border-top: 1px solid #d6d1c5; }
 .spend-summary strong { display: block; font-size: 36px; font-weight: 700; font-variant-numeric: tabular-nums; }
