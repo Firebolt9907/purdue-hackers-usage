@@ -13,7 +13,7 @@ import tokenpulse as tp
 
 MENU = [("S", "Send"), ("P", "Preview"), ("T", "Totals"), ("U", "Username"), ("C", "Supabase"), ("R", "Rescan"), ("Q", "Quit")]
 SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
-LABEL = {"agy": "agy CLI", "antigravity-app": "Antigravity app"}
+LABEL = {"agy": "agy CLI", "antigravity-app": "Antigravity app", "antigravity-acp": "Antigravity ACP"}
 
 
 def fmt(n):
