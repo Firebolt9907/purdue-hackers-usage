@@ -1,0 +1,20 @@
+{
+  "palettes": [
+    "stone-blueprint"
+  ],
+  "types": [
+    "familjen"
+  ],
+  "dealt": [
+    "familjen",
+    "chivo",
+    "gabarito"
+  ],
+  "moments": [
+    {
+      "id": "letters-assemble",
+      "at": "2026-12-16T00:41:57.452Z",
+      "seed": "dc122e95"
+    }
+  ]
+}

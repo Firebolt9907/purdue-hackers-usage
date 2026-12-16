@@ -1,0 +1,914 @@
+@import "tailwindcss" source(none);
+@import "./ph.css";
+@import "./components/ph/navbar.css";
+@import "./components/ph/nav-link.css";
+@import "./components/ph/dither-button.css";
+@import "./components/ph/link.css";
+@import "./components/ph/skeleton.css";
+@import "./components/ph/lightning-text.css";
+
+@source "../index.html";
+@source "../app.js";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 1rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  section[id] {
+    scroll-margin-top: 1rem;
+  }
+}
+
+/* Full-width hero buttons on phones. */
+@media (max-width: 639px) {
+  .hero-actions > a {
+    width: 100%;
+  }
+  .hero-actions .ph-dither-btn {
+    justify-content: center;
+  }
+}
+
+/* Motion tokens and page motion. */
+:root {
+  --ph-font-sans: "Pixel Hackers", "Inconsolata", monospace;
+  --ph-font-mono: "Pixel Hackers", "Inconsolata", monospace;
+  --ph-font-pixel: "Pixel Hackers", monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* The page counts in pixels. Three cells of a bar's own dither texture (8px on a
+     row bar, 6px on a daily column) is one step: a bar does not ease, it advances
+     by whole pixels, like every other block on this page. app.js sets --cells from
+     the real width so the steps stay the size of the texture at every viewport. */
+  --cell-bar: 24px;
+  --cell-chart: 18px;
+  --chomp-bar: 380ms;
+  --chomp-chart: 400ms;
+}
+
+/* Theme switch reveal. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
+/* Mobile menu: fast drawer slide and staggered links. */
+.ph-navbar__menu {
+  transition: transform 320ms var(--ease-drawer), visibility 320ms;
+}
+.ph-navbar__menu-link {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out), color 200ms ease;
+}
+.ph-navbar__menu[data-open] .ph-navbar__menu-link {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: calc(var(--i, 0) * 40ms + 60ms);
+}
+.ph-navbar__menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ph-navbar__menu-link {
+  font-size: clamp(2.25rem, 11vw, 3rem);
+}
+.ph-navbar__menu-link[aria-current="location"] {
+  color: var(--ph-yellow);
+}
+.ph-navbar__menu-link[aria-current="location"]::after {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 14px;
+  background: var(--ph-yellow);
+  vertical-align: middle;
+}
+@media (max-height: 560px) {
+  .ph-navbar__menu nav {
+    justify-content: flex-start;
+    gap: 1rem;
+    padding-top: 5.5rem;
+    padding-bottom: 2rem;
+  }
+  .ph-navbar__menu-link {
+    font-size: 2rem;
+  }
+}
+
+/* Sticky header progress and active navigation. */
+.scroll-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.scroll-progress__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-image: repeating-linear-gradient(90deg, var(--primary) 0 6px, transparent 6px 8px);
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+}
+.ph-nav-link[aria-current="location"] {
+  background: var(--nav-hover-bg);
+  color: var(--nav-hover-fg);
+}
+
+/* Back to top and copy feedback. */
+.back-to-top {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--foreground);
+  background: var(--background);
+  color: var(--foreground);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), visibility 180ms, background-color 150ms ease, color 150ms ease;
+}
+.back-to-top.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+.back-to-top:hover,
+.back-to-top:focus-visible {
+  background: var(--foreground);
+  color: var(--background);
+}
+.back-to-top:active {
+  transform: scale(0.97);
+}
+.copy-btn.is-copied {
+  border-color: var(--ph-yellow);
+  background-color: var(--ph-yellow);
+  color: var(--ph-black);
+  animation: copy-pop 220ms var(--ease-out);
+}
+@keyframes copy-pop {
+  from { transform: scale(0.96); }
+  to { transform: scale(1); }
+}
+
+/* Refresh icon turn. */
+#refresh.is-refreshing svg {
+  animation: spin 700ms linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Leaderboard bars: pixel blocks. A bar advances by whole dither cells instead of
+   easing (steps, --cells set from its own width in app.js); the last cell lands
+   exactly on the ratio, so the bar stops where the tokens say it should. */
+.leader-fill {
+  background-image: repeating-linear-gradient(90deg, transparent 0 6px, var(--muted) 6px 8px);
+  /* Clip, do not scale: scaling compresses the 8px texture into a barcode mid-fill.
+     Clipping reveals whole cells at their native size, left to right. */
+  clip-path: inset(0 100% 0 0);
+  transition-property: clip-path;
+  transition-duration: var(--chomp-bar);
+  transition-timing-function: steps(var(--cells, 16), jump-end);
+  transition-delay: calc(var(--d, 0) * 15ms + 40ms);
+}
+.leader-bar.is-in .leader-fill {
+  clip-path: inset(0 calc((1 - var(--ratio, 1)) * 100%) 0 0);
+}
+
+/* Model cards: rank, lit pixel meter, and token mix. On hover or keyboard focus the
+   card inverts and its lit blocks ripple up in sequence, so the share reads like a
+   small display rather than a static chart. */
+.model-card {
+  position: relative;
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 220ms var(--ease-out);
+}
+.model-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  background-color: var(--foreground);
+  color: var(--background);
+}
+.model-card:hover .model-mix,
+.model-card:focus-visible .model-mix {
+  border-color: color-mix(in oklab, var(--background) 32%, transparent);
+}
+.model-card:hover .model-rank,
+.model-card:focus-visible .model-rank {
+  border-color: color-mix(in oklab, var(--background) 42%, transparent);
+}
+.model-block {
+  transform-origin: bottom center;
+  transition: transform 220ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+.model-block.is-on {
+  background-color: var(--model-accent, var(--primary));
+}
+.model-card:hover .model-block.is-on,
+.model-card:focus-visible .model-block.is-on {
+  background-color: var(--background);
+}
+@media (hover: hover) and (pointer: fine) {
+  .model-card:hover {
+    background-color: var(--foreground);
+    color: var(--background);
+    transform: translateY(-3px);
+  }
+  .model-card:hover .model-block.is-on {
+    transform: translateY(-3px) scaleY(1.18);
+    transition-delay: calc(var(--b, 0) * 10ms);
+  }
+}
+.model-card:focus-visible .model-block.is-on {
+  transform: translateY(-3px) scaleY(1.18);
+}
+/* First reveal only: cards rise in, then each lit block climbs in chunky steps. */
+.model-card.card-enter {
+  animation: row-enter 220ms var(--ease-out) backwards;
+  animation-delay: calc(var(--card-i, 0) * 25ms);
+}
+#model-list.is-waiting .model-card.card-enter {
+  animation-play-state: paused;
+}
+.model-card.block-anim.is-in .model-block.is-on {
+  animation: block-rise 260ms steps(5, jump-end) backwards;
+  animation-delay: calc(var(--b, 0) * 6ms + var(--card-i, 0) * 25ms + 40ms);
+}
+@keyframes block-rise {
+  /* FROM a quarter height, never zero: a lit block stays lit while it climbs,
+     so a card mid-reveal reads as a card instead of pale ghosts. */
+  from { transform: scaleY(0.25); }
+  to { transform: scaleY(1); }
+}
+
+/* Daily activity bars: stacked pixel blocks, counting up in cells too. */
+#chart .chart-bar {
+  background-image: repeating-linear-gradient(0deg, transparent 0 5px, var(--background) 5px 6px);
+  transform: scaleY(0);
+  transform-origin: bottom center;
+  transition-property: transform, background-color;
+  transition-duration: var(--chomp-chart), 150ms;
+  transition-timing-function: steps(var(--cells, 12), jump-end), ease;
+  transition-delay: calc(var(--bar-i, 0) * 8ms), 0ms;
+}
+#chart.is-revealed .chart-bar {
+  transform: scaleY(1);
+}
+
+/* Section headings unclip in pixel columns: the letterforms are drawn the way a
+   dithered screen draws them, in chunky steps rather than a fade. app.js arms the
+   clip only after the heading is about to be seen, so nothing starts hidden. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .ph-headline[data-reveal="armed"] {
+    clip-path: inset(-0.25em 100% -0.25em 0);
+    transition: clip-path 460ms steps(14, jump-end);
+  }
+  .ph-headline[data-reveal="seen"] {
+    clip-path: inset(-0.25em 0 -0.25em 0);
+  }
+}
+
+/* Live page backdrop. The grid and pixel specks are fixed behind the transparent
+   sections and redrawn by app.js as the page scrolls, so the background moves at a
+   different depth from the content instead of sitting still. Opaque sections get
+   their own tinted grids below. */
+.page-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+main,
+footer {
+  position: relative;
+  z-index: 1;
+}
+.page-bg__grid {
+  position: absolute;
+  inset: -40px;
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--foreground) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--foreground) 7%, transparent) 1px, transparent 1px);
+  background-size: 30px 30px;
+  will-change: transform;
+}
+.bg-pixel {
+  position: absolute;
+  display: block;
+  opacity: var(--o, 0.16);
+  animation: pixel-tick 8s steps(1, end) infinite;
+  animation-delay: var(--tw, 0s);
+  will-change: transform, opacity;
+}
+@keyframes pixel-tick {
+  0%, 38%, 62%, 100% { opacity: var(--o, 0.16); }
+  50% { opacity: calc(var(--o, 0.16) * 0.3); }
+}
+.section-grid {
+  position: absolute;
+  inset: -15%;
+  z-index: -10;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--section-grid, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, var(--section-grid, transparent) 1px, transparent 1px);
+  background-size: 30px 30px;
+  will-change: translate;
+}
+.section-grid--ink {
+  --section-grid: color-mix(in oklab, var(--ph-black) 8%, transparent);
+}
+.section-grid--paper {
+  --section-grid: color-mix(in oklab, var(--ph-cream) 7%, transparent);
+}
+
+/* Scroll depth. app.js writes each section's viewport progress to --p (-1 before it
+   enters, 0 centered, 1 after it leaves). A layer's --depth sets its parallax offset:
+   positive trails behind the scroll, negative leads it, so sections read as layers.
+   Only translate changes, so scrolling stays on the compositor. */
+.parallax-layer {
+  translate: 0 calc(var(--p, 0) * var(--depth, 0px));
+  will-change: translate;
+}
+
+/* Row hover accent and leaderboard entrance. */
+.leader-row {
+  position: relative;
+}
+.leader-row::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--primary);
+  transform: scaleY(0);
+  transition: transform 180ms var(--ease-out);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .leader-row:hover::before {
+    transform: scaleY(1);
+  }
+}
+.leader-row:focus-visible::before {
+  transform: scaleY(1);
+}
+
+/* A leaderboard row rises once, then its bar counts up in cells as the row lands. */
+.leader-row.row-enter {
+  animation: row-enter 200ms var(--ease-out) backwards;
+  animation-delay: calc(var(--row-i, 0) * 12ms);
+}
+@keyframes row-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* the board holds its first frame until it is scrolled into view (app.js) */
+#leaderboard-list.is-waiting .leader-row.row-enter {
+  animation-play-state: paused;
+}
+
+/* The "more models" toggle gets a square plus/minus key instead of the default triangle. */
+.more-models summary {
+  list-style: none;
+}
+.more-models summary::-webkit-details-marker {
+  display: none;
+}
+.more-models summary::before {
+  content: "+";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  border: 1px solid currentColor;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.more-models[open] > summary::before {
+  content: "−";
+}
+
+/* Hero entrance waits while the intro plays. */
+html.intro-open {
+  overflow: hidden;
+}
+html.intro-open .enter {
+  animation-play-state: paused;
+}
+
+/* Wrapped-style intro. */
+.ph-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--ph-black);
+  color: var(--ph-cream);
+  overflow: hidden;
+  transition: transform 500ms var(--ease-in-out), opacity 280ms var(--ease-out);
+}
+.ph-intro[hidden] {
+  display: none;
+}
+.ph-intro.is-closing {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.ph-intro__progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  z-index: 3;
+  background: color-mix(in oklab, var(--intro-ink, var(--ph-cream)) 22%, transparent);
+  transition: background-color 280ms ease;
+}
+.ph-intro__progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--intro-ink, var(--ph-cream));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 500ms linear, background-color 280ms ease;
+}
+.ph-intro__skip {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 4;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 16px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: var(--intro-ink, var(--ph-cream));
+  font-family: var(--ph-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+.ph-intro__skip:hover,
+.ph-intro__skip:focus-visible {
+  background: var(--intro-ink, var(--ph-cream));
+  color: var(--intro-solid, var(--ph-black));
+}
+.ph-intro__skip:active {
+  transform: scale(0.97);
+}
+.ph-intro.is-static .ph-intro__skip {
+  display: none;
+}
+.ph-intro__stage {
+  position: relative;
+  height: 100%;
+  width: 100%;
+}
+.intro-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 92px 24px 56px;
+  text-align: center;
+  overflow-y: auto;
+  opacity: 0;
+  transform: translateY(32px);
+  pointer-events: none;
+  transition: opacity 280ms var(--ease-out), transform 500ms var(--ease-out);
+}
+.intro-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-conic-gradient(currentColor 0% 25%, transparent 0% 50%);
+  background-size: 16px 16px;
+  opacity: 0.06;
+  pointer-events: none;
+}
+.intro-scene > * {
+  position: relative;
+  z-index: 1;
+}
+.intro-scene.is-active {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.intro-scene.is-leaving {
+  opacity: 0;
+  transform: translateY(-32px);
+}
+.intro-scene--black { background: var(--ph-black); color: var(--ph-cream); }
+.intro-scene--yellow { background: var(--ph-yellow); color: var(--ph-black); }
+.intro-scene--cream { background: var(--ph-cream); color: var(--ph-black); }
+.intro-scene--purple { background: var(--ph-purple); color: var(--ph-cream); }
+.intro-scene--pink { background: var(--ph-pink); color: var(--ph-black); }
+.intro-kicker {
+  margin: 0;
+  font-family: var(--ph-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.intro-title {
+  margin: 0;
+  max-width: 1000px;
+  font-family: var(--ph-font-pixel);
+  font-size: clamp(2.5rem, 7vw, 5.75rem);
+  font-weight: 400;
+  line-height: 0.88;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.intro-model-name {
+  font-size: clamp(2.25rem, 6vw, 4.75rem);
+  overflow-wrap: anywhere;
+}
+.intro-date {
+  font-size: clamp(2.25rem, 6vw, 5rem);
+}
+.intro-number {
+  margin: 0;
+  font-family: var(--ph-font-mono);
+  font-size: clamp(3.5rem, 14vw, 10rem);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ph-yellow);
+}
+.intro-share {
+  margin: 0;
+  font-family: var(--ph-font-mono);
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.intro-sub {
+  margin: 0;
+  max-width: 540px;
+  font-size: clamp(1.125rem, 2.2vw, 1.5rem);
+  line-height: 1.4;
+}
+.intro-detail {
+  margin: 0;
+  font-family: var(--ph-font-mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.intro-glider {
+  width: clamp(64px, 12vw, 112px);
+  height: auto;
+  opacity: 0;
+}
+
+/* Dramatic opener: flash, glider slam, wordmark, rule, presents. */
+.intro-scene--curtain::before {
+  background-size: 20px 20px;
+  opacity: 0.12;
+}
+.intro-scene--curtain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--ph-cream);
+  opacity: 0;
+  pointer-events: none;
+}
+.intro-scene--curtain.is-active::after {
+  animation: intro-flash 400ms var(--ease-out) both;
+}
+@keyframes intro-flash {
+  0% { opacity: 0; }
+  12% { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+.intro-curtain-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(16px, 2.5vh, 28px);
+}
+.intro-curtain-glider {
+  width: clamp(104px, 16vw, 168px);
+  height: auto;
+  opacity: 0;
+}
+.intro-scene.is-active .intro-curtain-glider {
+  animation: intro-slam 560ms var(--ease-out) both;
+}
+@keyframes intro-slam {
+  from { opacity: 0; transform: translateY(-48px) scale(1.6); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.intro-curtain-title {
+  margin: 0;
+  font-family: var(--ph-font-pixel);
+  font-size: clamp(2.5rem, 6.5vw, 5.25rem);
+  font-weight: 400;
+  line-height: 0.9;
+}
+.intro-curtain-rule {
+  display: block;
+  width: clamp(80px, 18vw, 180px);
+  height: 4px;
+  background: var(--ph-yellow);
+  transform: scaleX(0);
+  transform-origin: center;
+}
+.intro-scene.is-active .intro-curtain-rule {
+  animation: intro-rule 420ms var(--ease-out) both;
+  animation-delay: 320ms;
+}
+@keyframes intro-rule {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.intro-curtain-presents {
+  margin: 0;
+  padding-left: 0.35em;
+  font-family: var(--ph-font-pixel);
+  font-size: clamp(1rem, 2vw, 1.375rem);
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+}
+.intro-anim {
+  opacity: 0;
+}
+.intro-scene.is-active .intro-anim {
+  animation: intro-rise 500ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 80ms + 120ms);
+}
+.intro-scene.is-active .intro-glider {
+  animation: intro-pop 700ms var(--ease-out) both;
+}
+.intro-pop {
+  opacity: 0;
+}
+.intro-scene.is-active .intro-pop {
+  animation: intro-pop 600ms var(--ease-out) both;
+  animation-delay: 120ms;
+}
+@keyframes intro-rise {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes intro-pop {
+  from { opacity: 0; transform: translateY(32px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.intro-track {
+  width: min(520px, 80vw);
+  height: 18px;
+  border: 1px solid currentColor;
+  overflow: hidden;
+}
+.intro-track-fill {
+  height: 100%;
+  background: var(--ph-yellow);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.intro-scene.is-active .intro-track-fill {
+  animation: intro-grow-x 700ms var(--ease-out) both;
+  animation-delay: 500ms;
+}
+@keyframes intro-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.intro-days {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  width: min(560px, 84vw);
+  height: 96px;
+}
+.intro-day {
+  flex: 1;
+  min-height: 2px;
+  background: currentColor;
+  opacity: 0.35;
+  transform: scaleY(0);
+  transform-origin: bottom center;
+}
+.intro-day.is-peak {
+  opacity: 1;
+}
+.intro-scene.is-active .intro-day {
+  animation: intro-grow-y 480ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 25ms + 350ms);
+}
+@keyframes intro-grow-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.intro-podium {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(520px, 84vw);
+}
+.intro-podium-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border: 1px solid currentColor;
+  text-align: left;
+  opacity: 0;
+}
+.intro-scene.is-active .intro-podium-row {
+  animation: intro-rise 420ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 100ms + 300ms);
+}
+.intro-rank {
+  display: inline-flex;
+  width: 36px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ph-black);
+  font-family: var(--ph-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.intro-rank--1 { background: var(--ph-yellow); }
+.intro-rank--2 { background: var(--ph-periwinkle); }
+.intro-rank--3 { background: var(--ph-orange); }
+.intro-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.intro-score {
+  font-family: var(--ph-font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.intro-btn {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-family: var(--ph-font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+.intro-btn:hover,
+.intro-btn:focus-visible {
+  background: var(--ph-black);
+  color: var(--ph-cream);
+}
+.intro-scene--black .intro-btn:hover,
+.intro-scene--black .intro-btn:focus-visible,
+.intro-scene--purple .intro-btn:hover,
+.intro-scene--purple .intro-btn:focus-visible {
+  background: var(--ph-cream);
+  color: var(--ph-black);
+}
+.intro-btn:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leader-fill,
+  #chart .chart-bar,
+  .leader-row.row-enter,
+  .model-card,
+  .model-block,
+  .model-card.card-enter,
+  .model-card.block-anim.is-in .model-block.is-on,
+  .leader-row::before,
+  .parallax-layer,
+  .section-grid,
+  .bg-pixel,
+  .ph-headline[data-reveal],
+  .ph-navbar__menu,
+  .ph-navbar__menu-link,
+  .copy-btn,
+  .copy-btn.is-copied,
+  .back-to-top,
+  .intro-scene,
+  .intro-anim,
+  .intro-pop,
+  .intro-glider,
+  .intro-curtain-glider,
+  .intro-curtain-rule,
+  .intro-track-fill,
+  .intro-day,
+  .intro-podium-row,
+  #refresh.is-refreshing svg,
+  .enter {
+    animation: none !important;
+    transition: none !important;
+  }
+  .leader-fill,
+  #chart .chart-bar,
+  .model-card,
+  .model-block,
+  .intro-anim,
+  .intro-pop,
+  .intro-glider,
+  .intro-curtain-glider,
+  .intro-curtain-rule,
+  .intro-track-fill,
+  .intro-day,
+  .intro-podium-row,
+  .leader-row.row-enter,
+  .model-card {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .model-block {
+    transform: none !important;
+  }
+  .parallax-layer {
+    translate: none !important;
+    will-change: auto;
+  }
+  .page-bg__grid,
+  .bg-pixel {
+    transform: none !important;
+    will-change: auto;
+  }
+  /* the bars still show their share: the cell steps collapse to the value itself */
+  .leader-fill {
+    clip-path: inset(0 calc((1 - var(--ratio, 1)) * 100%) 0 0) !important;
+  }
+  #chart .chart-bar {
+    transform: scaleY(1) !important;
+  }
+  .ph-headline[data-reveal] {
+    clip-path: none !important;
+  }
+  .intro-scene--curtain::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .ph-navbar__menu-link {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .ph-intro,
+  .ph-intro__progress,
+  .ph-intro__progress-fill,
+  .ph-intro__skip,
+  .intro-btn {
+    transition: none !important;
+  }
+  .ph-intro.is-closing {
+    opacity: 0;
+    transform: none;
+  }
+}
+

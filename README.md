@@ -26,6 +26,8 @@ Press `T` for community totals (everyone combined, by model and by day with a ru
 
 `index.html` is a static dashboard that calls the public `public_stats()` Supabase function directly from the browser. Serve the repository root with `python3 -m http.server` and open `http://localhost:8000/`, or enable GitHub Pages for the repository root on the desired branch. No server-side code or service-role key is needed. To use a different project, update the public endpoint and publishable key in `app.js`; apply `supabase/schema.sql` to that project first.
 
+The page uses the Purdue Hackers UI theme and components. `style.css` is the compiled Tailwind v4 output from `src/app.css`; after changing classes or styles, run `npm install` once and then `npm run build:css`.
+
 ## Tokenmaxxers leaderboard
 
 The leaderboard is opt-in and ranks the top 20 public usernames by input + cache-read + output tokens. The TUI asks whether to publish your username and cumulative token totals each time you send; Enter defaults to private. Choosing private removes this installation from the rankings. A preference update failure stops the send. From the collector folder, run `python3 tokenpulse.py leaderboard --join` after sending usage. This publishes your chosen username and this installation's cumulative counts, including previous submissions. Run `python3 tokenpulse.py leaderboard --leave` to hide this installation again. Join or leave separately on each device. Opted-in installations using the same username combine; names and counts are self-reported, not authenticated.
