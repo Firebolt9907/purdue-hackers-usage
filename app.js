@@ -1,3 +1,5 @@
+import { estimateCost, estimateSpend } from './pricing.mjs';
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const endpoint = 'https://rjkskjjkkqymkhzjcnbq.supabase.co/rest/v1/rpc/public_stats';
 const publicKey = 'sb_publishable_xZ7kv1UBbr_6AiAd9prO9g_rP2N1Guo';
 const el = id => document.getElementById(id);
@@ -53,7 +55,12 @@ function renderModels(models, total) {
     const number = document.createElement('span');
     number.className = 'count';
     number.textContent = compact.format(count);
-    row.append(name, track, number);
+    const cost = estimateCost(model);
+    const price = document.createElement('span');
+    price.className = 'count model-cost';
+    price.textContent = cost ? `${money.format(cost.value)}${cost.assumption ? '*' : ''}` : 'Unpriced';
+    price.title = cost ? `${cost.model}: $${cost.rates.input} input + $${cost.rates.cache} cache reads + $${cost.rates.output} output per million tokens. ${cost.assumption}` : 'No verified rate mapping; excluded from estimated spend.';
+    row.append(name, track, number, price);
     (index < 8 ? container : more).append(row);
   }
   if (models.length > 8) container.append(more);
@@ -101,6 +108,9 @@ function render(stats) {
   el('date-range').textContent = totals.since ? `Recorded since ${date.format(parsedDay(totals.since))}` : 'No usage has been recorded yet';
   el('updated').textContent = totals.updated ? `Last contribution ${new Date(totals.updated).toLocaleString()}` : 'No contributions yet';
   el('participants').textContent = `${exact.format(tokenCount(totals.users))} contributors · ${exact.format(tokenCount(totals.installs))} installs`;
+  const spend = estimateSpend(stats.by_model || [], total);
+  el('spend').textContent = money.format(spend.value);
+  el('spend-coverage').textContent = `${compact.format(spend.unpricedTokens)} tokens excluded without a rate mapping or outside the top-30 feed. ${money.format(spend.assumedValue)} of this estimate uses assumptions.`;
   renderModels(stats.by_model || [], total);
   renderActivity(stats.by_day || []);
 }

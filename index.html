@@ -44,6 +44,7 @@
             <div class="main-stat"><div class="metric-label">Total tokens <span class="metric-info">↗</span></div><strong id="total">—</strong><p id="date-range">Loading community data…</p></div>
             <div class="metric-grid"><div class="metric"><span>Input</span><strong id="input">—</strong><small>Uncached tokens</small></div><div class="metric"><span>Cache reads</span><strong id="cache">—</strong><small>Reused tokens</small></div><div class="metric"><span>Output</span><strong id="output">—</strong><small>Generated tokens</small></div><div class="metric"><span>Messages</span><strong id="messages">—</strong><small>Across all models</small></div></div>
           </div>
+          <div class="spend-summary"><div><span class="metric-label">Estimated community API spend · USD</span><strong id="spend">—</strong></div><p>API-equivalent cost, not actual charges.<br><span id="spend-coverage">Loading pricing coverage…</span></p></div>
           <div class="dashboard-bottom"><span><span class="status-dot"></span> <span id="updated">Waiting for data</span></span><span id="participants">Community totals only</span></div>
         </div>
         <div class="hero-foot"><span>PUBLIC, AGGREGATE DATA ONLY</span><a href="#models">View model usage <span aria-hidden="true">↓</span></a><span>SCROLL TO EXPLORE</span></div>
@@ -51,8 +52,9 @@
     </section>
     <section id="models" class="section models-section">
       <div class="wrap"><div class="section-heading"><div><p class="section-kicker">The breakdown</p><h2>Usage by model<span class="brand-dot">.</span></h2><p>Token counts by model, across everyone who shares their usage.</p></div><span class="section-index">01 / MODELS</span></div>
-        <div class="model-table" aria-live="polite"><div class="table-head"><span>Model</span><span>Share of tokens</span><span>Total tokens</span></div><div id="model-list"><p class="empty">Loading model usage…</p></div></div>
-        <p class="section-note">The public feed returns up to 30 models. Exact counts are available on hover or keyboard focus.</p>
+        <div class="model-table" aria-live="polite"><div class="table-head"><span>Model</span><span>Share of tokens</span><span>Total tokens</span><span>API cost · USD</span></div><div id="model-list"><p class="empty">Loading model usage…</p></div></div>
+        <p class="section-note">The public feed returns up to 30 models. Costs use input, cache-read, and output counts at standard paid API rates checked December 15, 2026. Unmapped models are excluded, not priced at zero.</p>
+        <details class="pricing-notes"><summary>View pricing and assumptions</summary><p>Cost = (input × input rate + cache reads × cache rate + output × output rate) ÷ 1,000,000. Rates are a December 15 snapshot, not historical invoices. Cache writes, storage, tools, discounts, fast-mode premiums, and unrecorded tokens are excluded.</p><p>* Unknown is assumed to be Opus 5.5. Flash-worker is assumed to be Gemini 4 Hydrogen; pro-orchestrator is assumed to be Gemini 4 Carbon. Haiku 5.5 uses the over-100k prompt tier. Reasoning variants use their base model's standard rate.</p><p><a href="https://platform.claude.com/docs/en/about-claude/pricing">Anthropic rates ↗</a> · <a href="https://aistudio.google.com/docs/pricing">Google rates ↗</a></p></details>
       </div>
     </section>
     <section id="activity" class="section activity-section">
