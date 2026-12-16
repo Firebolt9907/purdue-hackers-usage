@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """tokenpulse: send anonymous daily Antigravity (agy) token COUNTS to Supabase. Stdlib only.
 
-Covers the agy CLI and the Antigravity desktop app. Each surface is sent only if ITS signed-in
-account is purdue.edu; other accounts send nothing. The email is checked locally and never sent.
-Sent per (day, model): token counts + message count + random install id + a required username.
+Covers Antigravity Desktop, the CLI, and ACP (including T3 Code). Only usage from time windows
+you select is eligible to send. Tokenpulse does not read your credentials.
+Sent per (day, source, model): counts + random install id + a required username.
 Never sent: prompts, responses, file paths, project names, emails, hostnames.
 Run `tokenpulse.py preview` to see the exact payload.
 """
-import argparse, glob, json, os, re, sqlite3, sys, time, uuid, urllib.error, urllib.request
+import argparse, json, os, re, sqlite3, sys, time, uuid, urllib.error, urllib.request
 from collections import defaultdict
+from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 
 CFG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tokenpulse" / "config.json"
@@ -123,28 +125,38 @@ def surface_account(name):
         return fallback
     if name == "antigravity-app":
         try:
-            v = json.loads((_electron_dir() / "app_storage.json").read_text()).get("agy.onboarding.lastLoginUsername")
-            if v:
-                return str(v).strip().lower()
-        except Exception:
+            value = datetime.fromisoformat(raw[:-1] + "+00:00" if raw.endswith("Z") else raw)
+            if value.tzinfo is not None:
+                return value.astimezone(timezone.utc)
+        except (ValueError, OverflowError):
             pass
     return _account_from_logs(sf["logs"])
 
 
-def is_purdue(email):
-    d = email.rpartition("@")[2]
-    return d == "purdue.edu" or d.endswith(".purdue.edu")
+def parse_periods(text):
+    """Return None for all history, otherwise half-open UTC intervals."""
+    if text.strip().lower() == "all":
+        return None
+    periods = []
+    now = datetime.now(timezone.utc)
+    for item in text.split(",") if text.strip() else ():
+        endpoints = [part.strip() for part in item.split("/")]
+        bounds = [utc_timestamp(part + "T00:00:00Z" if DATE_ONLY.fullmatch(part) else part)
+                  for part in endpoints]
+        if len(bounds) != 2 or None in bounds or not bounds[0] < bounds[1] <= now:
+            raise ValueError("Enter 'all' or past UTC start/end ranges. End is excluded.")
+        periods.append(tuple(bounds))
+    return periods
 
 
 def _collect_root(steps, root):
     db = root / "token-stats.db"  # optional: written by wrappers that outlive `agy conversations clean`
     if db.exists():
         try:
-            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-            for conv, idx, ts, model, i, cr, o in con.execute(
-                    "select conv, idx, ts, model, input, cache_read, output from steps"):
-                steps[(conv, idx)] = (ts or "", model, i or 0, cr or 0, o or 0)
-            con.close()
+            with closing(sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)) as con:
+                for conv, idx, ts, model, i, cr, o in con.execute(
+                        "select conv, idx, ts, model, input, cache_read, output from steps"):
+                    steps[(conv, idx)] = (ts, model, i or 0, cr or 0, o or 0)
         except sqlite3.Error:
             pass
     for p in glob.glob(str(root / "brain/*/.system_generated/logs/transcript_full.jsonl")):
@@ -180,11 +192,15 @@ def collect_surface(a, name):
 
 def build(cfg):
     a = Agg()
-    for name in SURFACES:
-        try:
-            collect_surface(a, name)
-        except Exception as ex:
-            print(f"warn: {name}: {ex}", file=sys.stderr)
+    seen_acp = set()
+    confirmed = cfg.get("purdue_periods", {})
+    for scope, (source, root) in usage_roots().items():
+        if local:
+            collect_root(a, scope, root, None, seen_acp=None)
+        elif text := confirmed.get(scope):
+            collect_root(a, source, root, parse_periods(text), seen_acp)
+    if local:
+        return [dict(day=d, profile=p, model=m, **v) for (d, p, m), v in sorted(a.d.items())]
     user = (cfg.get("username") or "").strip() or None
     return [dict(install_id=cfg["install_id"], username=user, day=d, source=s, model=m, **v)
             for (d, s, m), v in sorted(a.d.items())]
@@ -207,9 +223,9 @@ def cmd_setup(args):
 def cmd_preview(args):
     c = load()
     c.setdefault("install_id", "00000000-0000-0000-0000-000000000000")
-    rows = build(c)
+    rows = build(c, local=args.all)
     if not rows:
-        print("no rows: no Antigravity surface (CLI or app) is signed in with a purdue.edu account")
+        print("No local token history found." if args.all else NO_USAGE)
     print(json.dumps(rows[-args.n:], indent=2)); print(f"{len(rows)} rows total")
 
 
@@ -276,7 +292,7 @@ def cmd_send(args):
         sys.exit("a username is required first: python3 tokenpulse.py setup --username NAME")
     rows = build(c)
     if not rows:
-        sys.exit("nothing sent: no Antigravity surface (CLI or app) is signed in with a purdue.edu account")
+        sys.exit(NO_USAGE)
     send_rows(c, rows)
     print(f"sent {len(rows)} rows")
 
@@ -288,7 +304,15 @@ def main():
     x.add_argument("--url"); x.add_argument("--key")
     x.add_argument("--username", help="required: any custom name (e.g. your agy/antigravity handle)")
     x = s.add_parser("preview"); x.set_defaults(f=cmd_preview); x.add_argument("-n", type=int, default=5)
+    x.add_argument("--all", action="store_true", help="show all local profiles for review; does not select or send them")
     x = s.add_parser("send"); x.set_defaults(f=cmd_send)
+    x = s.add_parser("purdue-period", help="choose what a client or profile will share")
+    x.set_defaults(f=cmd_purdue_period)
+    x.add_argument("source", nargs="?", help="client or ACP profile; omit to list available choices")
+    ranges = x.add_mutually_exclusive_group()
+    ranges.add_argument("ranges", nargs="?", help="enter 'all' for the entire profile, or comma-separated "
+                        "UTC start/end pairs (end excluded). Choose only usage you intend to share.")
+    ranges.add_argument("--clear", action="store_true", help="remove all saved windows for the source")
     x = s.add_parser("leaderboard", help="opt in or out of public username and token rankings")
     x.set_defaults(f=cmd_leaderboard)
     choice = x.add_mutually_exclusive_group(required=True)

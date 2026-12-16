@@ -1,11 +1,11 @@
 # Purdue Hackers · Antigravity Usage (`tokenpulse`)
 
-Run `python3 tokenpulse.py` with no arguments for an interactive terminal UI: see which accounts qualify, what would be shared, set your username, configure Supabase, preview and send. (Needs a terminal; on Windows `pip install windows-curses`.) Scripts can use the subcommands below.
+Run `python3 tokenpulse.py` to review all local Antigravity usage, pick what to share, preview it, and send it. In Windows PowerShell, run `py -m pip install windows-curses` and then `py tokenpulse.py`. The Antigravity CLI is not required to collect desktop usage.
 
-Collects **Antigravity (agy) token counts only**, and only from **purdue.edu** accounts. Python 3 stdlib, no deps.
+Collects **Antigravity token counts** from the clients and dates you pick. Nothing is shared by default. The command-line subcommands use only the Python 3 standard library.
 
-- **Surfaces** (verified against [DoubleAgent's Antigravity research](https://seanthegeek.net/doubleagent/research/antigravity.html) and a real install): the **agy CLI** (`~/.gemini/antigravity-cli`) and the **desktop app 2.x** (`~/.gemini/antigravity`). Both share a backend and write `brain/<id>/.system_generated/logs/transcript_full.jsonl`; only the token fields are read.
-- **Account gate, per surface**: CLI account comes from agy's logs, app account from `app_storage.json` (`agy.onboarding.lastLoginUsername`) or `language_server.log`. A surface is sent only if its own account is `purdue.edu` / `*.purdue.edu`. Email is never transmitted. Nothing found means nothing sent.
+- **Local sources**: On Windows, macOS, and Linux, Tokenpulse looks under your home directory in `.gemini/antigravity` (Desktop), `.gemini/antigravity-cli` (CLI), and `.gemini/antigravity-acp` (standalone ACP). It also discovers default [T3 Code](https://t3.codes/docs/providers-antigravity) profiles under `.t3/userdata/providers/antigravity/<profile>/antigravity-acp`. For remote or WSL agents, run Tokenpulse where the agent stores its transcripts. See [Google's storage paths](https://antigravity.google/docs/hooks/#input-and-output-contract) and [transcript layouts observed on all three platforms](https://seanthegeek.net/doubleagent/research/antigravity.html#transcript-stores).
+- **You pick what is shared**: Transcripts have no account label, so Tokenpulse does not guess. Press `L` to see all local usage, then `D` to select a client or T3 Code profile as `all` or as date ranges. Selections stay on your device and everything else is excluded.
 - **Sent** (per day, surface, model): input / cache-read / output totals, message count, random install UUID, **required username**. **Never sent**: prompts, responses, paths, projects, email, hostname.
 - **Setup-agnostic / cross-platform**: macOS, Linux, Windows paths; `GEMINI_HOME` and `XDG_CONFIG_HOME` override. Merges `token-stats.db` if a wrapper made one.
 
@@ -18,7 +18,11 @@ Collects **Antigravity (agy) token counts only**, and only from **purdue.edu** a
 ```
 git clone https://github.com/jeffthepineapple/purdue-hackers-antigravity-usage && python3 purdue-hackers-antigravity-usage/tokenpulse.py
 ```
-Opens the TUI, already pointed at the collector. You're asked for a username on first launch (required to send). `P` to preview, `S` to send.
+Choose a username. Press `L` to review all local usage. Press `D`, select the client or T3 Code profile, and enter `all` or date ranges. Press `P` to preview and `S` to send.
+
+Enter `2026-12-01/2026-12-03` to include December 1 and 2 UTC. If you switched accounts during a day, use UTC timestamps such as `2026-12-01T14:00:00Z/2026-12-01T18:30:00Z`. The end is excluded and cannot be in the future. Separate windows with commas. Leave the field blank to clear the saved windows for that client. Skip periods where you cannot tell which account you used.
+
+Without the TUI, run `python3 tokenpulse.py purdue-period` to list available clients and profiles. `python3 tokenpulse.py preview --all` shows everything locally. To select dates, run `python3 tokenpulse.py purdue-period antigravity-app 2025-09-01/2025-09-03`. To clear a client or profile, pass its ID followed by `--clear`. T3 Code profile IDs and confirmed windows stay on your device.
 
 Press `T` for community totals (everyone combined, by model and by day with a running total). Scripts: `tokenpulse.py stats`, `tokenpulse.py send` (idempotent upsert), `preview`, `setup --username NAME` (required before `send`). To point at your own Supabase, run `setup --url … --key …` or set `TOKENPULSE_URL` / `TOKENPULSE_KEY`.
 
@@ -35,12 +39,12 @@ The leaderboard is opt-in and ranks the top 20 public usernames by input + cache
 Project owners must also apply `supabase/leaderboard.sql` after the base schema. No existing installation is opted in by the migration. Keep your install UUID private; it authorizes changes to that installation's leaderboard preference.
 
 ## Guarantees
-- **Collector is read-only on your machine**: agy/Antigravity files are opened read-only; the only file written is `~/.config/tokenpulse/config.json` (install id, username, Supabase URL/key).
+- **Antigravity files are read-only**: Tokenpulse saves your selections in its local config. It does not read credentials or upload the windows.
 - **Public read is aggregate-only by default**: `public_stats()` exposes combined totals, by model and day. `public_leaderboard()` exposes only opted-in usernames and cumulative counts. Install IDs are never returned.
 - **No direct database access**: the public key can submit usage, change leaderboard preferences using the private install UUID, and read the aggregate RPCs. It cannot read the underlying tables, delete usage or lower counts; re-sends are idempotent and counters only grow.
 
 ## Limits
-- The gate is client-side: a modified client could claim purdue status. Server-side proof would need Supabase Google sign-in restricted to purdue.edu.
-- Within one surface, transcripts carry no account id, so earlier usage from a different account on that surface is included once Purdue is active.
+- Attribution is self-reported. Transcripts do not label steps with an account ID. Tokenpulse cannot automatically separate old Purdue and personal usage from the same local profile.
+- Changing a period changes future previews and sends. It does not lower or remove previously submitted totals.
 - The pre-2.0 **Antigravity IDE** (`~/.gemini/antigravity-ide`) is not collected: its brain folders hold no token counts (only `overview.txt`), and its conversations are protobuf-only.
 - Usernames are unverified.

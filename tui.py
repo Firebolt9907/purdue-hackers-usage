@@ -11,9 +11,15 @@ except ImportError:
 
 import tokenpulse as tp
 
-MENU = [("S", "Send"), ("P", "Preview"), ("T", "Totals"), ("U", "Username"), ("C", "Supabase"), ("R", "Rescan"), ("Q", "Quit")]
+MENU = [("S", "Send"), ("P", "View"), ("L", "Local"), ("D", "Pick"), ("T", "Sum"),
+        ("U", "User"), ("C", "Cfg"), ("R", "Scan"), ("Q", "Exit")]
 SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
-LABEL = {"agy": "agy CLI", "antigravity-app": "Antigravity app", "antigravity-acp": "Antigravity ACP"}
+LABEL = {"antigravity-app": "Antigravity app", "agy": "agy CLI", "antigravity-acp": "Antigravity ACP"}
+
+
+def profile_label(scope):
+    source, _, profile = scope.partition("/")
+    return f"T3: {profile}" if profile else LABEL[source]
 
 
 def fmt(n):
@@ -26,9 +32,9 @@ def fmt(n):
 class App:
     def __init__(self, scr):
         self.scr, self.cfg = scr, tp.ensure_install(tp.load())
-        self.rows, self.acc = [], {}
+        self.rows = []
         self.scanning, self.sel, self.tick = False, 0, 0
-        self.msg, self.kind = "Welcome. Press R to scan, S to send.", "dim"
+        self.msg, self.kind = "L reviews local history. D picks what to share.", "dim"
         self.busy = ""
         curses.curs_set(0)
         scr.timeout(100)
@@ -54,11 +60,10 @@ class App:
 
         def work():
             try:
-                acc = {n: tp.surface_account(n) for n in tp.SURFACES}
-                rows = tp.build(self.cfg)
-                self.acc, self.rows = acc, rows
-                self.say(f"Scanned {len(rows)} day/model rows.", "ok")
+                self.rows = tp.build(self.cfg)
+                self.say(f"Scanned {len(self.rows)} day/model rows.", "ok")
             except Exception as e:
+                self.rows = []
                 self.say(f"Scan failed: {e}", "bad")
             self.scanning = False
         threading.Thread(target=work, daemon=True).start()
@@ -95,39 +100,38 @@ class App:
         scr = self.scr
         scr.erase()
         h, w = scr.getmaxyx()
-        if h < 22 or w < 70:
-            self.put(0, 0, f"Terminal too small ({w}x{h}); need 70x22.", self.C["warn"])
+        if h < 24 or w < 72:
+            self.put(0, 0, f"Terminal too small ({w}x{h}); need 72x24.", self.C["warn"])
             scr.refresh(); return
         W = min(w - 1, 99)
         self.put(0, 0, " tokenpulse ".ljust(W), curses.A_REVERSE | curses.A_BOLD)
         self.put(0, W - 31, "Purdue × Antigravity usage  ", curses.A_REVERSE)
 
-        # Accounts
-        n_s = len(tp.SURFACES)
-        self.panel(2, 0, n_s + 2, W, "Accounts (read locally, never sent)")
+        confirmed = defaultdict(int)
+        for scope, periods in self.cfg.get("purdue_periods", {}).items():
+            if periods:
+                confirmed[scope.split("/", 1)[0]] += 1
+        n_s = len(LABEL)
+        self.panel(2, 0, n_s + 2, W, "Selected for sharing (D to edit)")
         y = 3
-        for n in tp.SURFACES:
-            em = self.acc.get(n, "")
-            dom = em.rpartition("@")[2] if em else ""
-            if self.scanning and not self.acc:
-                st, col = "scanning…", "dim"
-            elif not em:
-                st, col = "– not signed in", "dim"
-            elif tp.is_purdue(em):
-                st, col = f"✓ {dom} (will be sent)", "ok"
-            else:
-                st, col = f"✗ {dom} (skipped)", "bad"
-            self.put(y, 3, "●", self.C[col]); self.put(y, 5, f"{LABEL[n]:<17}", curses.A_BOLD)
-            self.put(y, 23, st, self.C[col]); y += 1
+        for source, label in LABEL.items():
+            count = confirmed[source]
+            self.put(y, 5, f"{label:<17}", curses.A_BOLD)
+            self.put(y, 23, f"{count} local profile{'s' if count != 1 else ''} selected" if count else "Not selected",
+                     self.C["ok" if count else "dim"])
+            y += 1
         y = 2 + n_s + 2 + 1
 
         # Usage
         t, models = self.totals()
-        uh = 3 + max(len(t), 1) + min(len(models), 5)
+        usage_top = y
+        usage_rows = max(len(t), 1)
+        models = models[:min(5, h - usage_top - usage_rows - 13)]
+        uh = 3 + usage_rows + len(models)
         self.panel(y, 0, uh, W, "Usage to be shared")
         y += 1
         if not t:
-            self.put(y, 3, "Scanning…" if self.scanning else "Nothing to share: no Purdue-signed surface found.",
+            self.put(y, 3, "Scanning…" if self.scanning else "No usage selected. Press L to review or D to pick.",
                      self.C["dim"])
             y += 1
         self.put(y, 3, f"{'':<17}{'input':>9}{'cached':>9}{'output':>9}{'days':>7}{'msgs':>8}", self.C["dim"]); y += 1
@@ -136,15 +140,13 @@ class App:
             self.put(y, 20, f"{fmt(i):>9}{fmt(c):>9}{fmt(o):>9}{len(d):>7}{fmt(ms):>8}"); y += 1
         if models:
             tot = sum(v for _, v in models) or 1
-            y += 0
-            for name, v in models[:5]:
+            for name, v in models:
                 frac = v / tot
                 bar = "█" * max(1, round(frac * 14))
                 self.put(y, 3, f"{name[:22]:<23}", self.C["none"])
                 self.put(y, 27, bar.ljust(15), self.C["hi"]); self.put(y, 43, f"{fmt(v):>7} {frac*100:4.0f}%", self.C["dim"])
                 y += 1
-            y += 0
-        y = 2 + n_s + 2 + 1 + uh + 1
+        y = usage_top + uh + 1
 
         # Sharing
         sh = 6
@@ -173,7 +175,7 @@ class App:
             txt = f" {k} {label} "
             self.put(h - 1, x, txt, curses.A_REVERSE if i == self.sel else self.C["none"])
             self.put(h - 1, x + 1, k, (curses.A_REVERSE if i == self.sel else 0) | curses.A_BOLD | self.C["hi"])
-            x += len(txt) + 1
+            x += len(txt)
         self.put(h - 2, 1, "←/→ select · Enter run · hotkeys work anywhere", self.C["dim"])
         scr.refresh()
 
@@ -258,6 +260,57 @@ class App:
         tp.save(self.cfg)
         self.say("Supabase saved.", "ok")
 
+    def a_periods(self):
+        if self.scanning or self.busy:
+            return self.say("Finish the current operation first.", "warn")
+        roots = tp.usage_roots()
+        scopes = list(roots)
+        selected = 0
+        scr = self.scr
+        scr.timeout(-1)
+        try:
+            while True:
+                h, w = scr.getmaxyx()
+                if h < 5 or w < 10:
+                    return
+                page = h - 4
+                top = (selected // page) * page
+                scr.erase()
+                self.panel(0, 0, min(len(scopes), page) + 2, w - 1, "Choose a local profile")
+                for i, scope in enumerate(scopes[top:top + page], top):
+                    label = profile_label(scope)
+                    self.put(i - top + 1, 2, label[:w - 4], curses.A_REVERSE if i == selected else 0)
+                self.put(h - 1, 1, "↑/↓ choose · Enter edit · Esc cancel", self.C["dim"])
+                scr.refresh()
+                key = scr.get_wch()
+                if key in ("\n", "\r", curses.KEY_ENTER):
+                    break
+                if key == "\x1b":
+                    return
+                if key == curses.KEY_UP:
+                    selected = (selected - 1) % len(scopes)
+                elif key == curses.KEY_DOWN:
+                    selected = (selected + 1) % len(scopes)
+        finally:
+            scr.timeout(100)
+        scope = scopes[selected]
+        current = self.cfg.get("purdue_periods", {}).get(scope, "")
+        text = self.prompt(profile_label(scope)[:58],
+                           "'all' or UTC start/end, e.g. 2025-09-01/2025-09-02", current,
+                           hint="Use commas between ranges. Blank clears.")
+        if text is None:
+            return
+        text = text.strip()
+        question = ("Select all usage on this profile for sharing (any account)?"
+                    if text.lower() == "all" else "Select usage from these periods for sharing?")
+        if text and not self.confirm(question, choices="Y select · N cancel", default=False):
+            return self.say("Periods unchanged.", "dim")
+        try:
+            tp.set_purdue_periods(self.cfg, scope, text)
+        except ValueError as e:
+            return self.say(str(e), "warn")
+        self.rescan()
+
     def a_send(self):
         if self.scanning: return self.say("Still scanning…", "warn")
         if not (self.cfg.get("url") and self.cfg.get("key")):
@@ -265,7 +318,7 @@ class App:
         if not tp.valid_username(self.cfg.get("username")):
             return self.a_username(first=True)
         if not self.rows:
-            return self.say("Nothing to send: no surface signed in with purdue.edu.", "warn")
+            return self.say("No usage selected. Press D to pick what to share.", "warn")
         host = urlparse(self.cfg["url"]).netloc
         who = "@" + self.cfg["username"]
         if not self.confirm(f"Send {len(self.rows)} rows to {host} as {who}?"):
@@ -292,26 +345,44 @@ class App:
             self.busy = ""
         threading.Thread(target=work, daemon=True).start()
 
-    def a_preview(self):
-        if not self.rows:
-            return self.say("Nothing to preview.", "warn")
-        rows = sorted(self.rows, key=lambda r: (r["day"], r["source"], r["model"]), reverse=True)
+    def a_preview(self, *, local=False):
+        if local:
+            self.say("Reading local history…", "dim")
+            self.draw()
+            try:
+                rows = tp.build(self.cfg, local=True)
+            except (OSError, ValueError) as e:
+                return self.say(f"Local scan failed: {e}", "bad")
+            title = "Local history (not sent)"
+            source_key = "profile"
+        else:
+            rows = self.rows
+            title = "Preview: exactly what would be sent"
+            source_key = "source"
+        if not rows:
+            return self.say("No local history found." if local else "No usage selected. Press D to pick.", "warn")
+        rows = sorted(rows, key=lambda r: (r["day"], r[source_key], r["model"]), reverse=True)
         top, scr = 0, self.scr
         scr.timeout(-1)
         try:
             while True:
                 h, w = scr.getmaxyx()
                 scr.erase()
-                self.put(0, 0, " Preview: exactly what would be sent ".ljust(w - 1), curses.A_REVERSE | curses.A_BOLD)
-                self.put(1, 1, f"{'day':<11}{'surface':<17}{'model':<26}{'input':>9}{'cached':>9}{'output':>9}{'msgs':>6}",
+                self.put(0, 0, f" {title} ".ljust(w - 1), curses.A_REVERSE | curses.A_BOLD)
+                label_width = 19 if local else 17
+                model_width = max(1, min(26, w - 46 - label_width))
+                self.put(1, 1, f"{'day':<11}{'profile' if local else 'client':<{label_width}}"
+                         f"{'model':<{model_width}}{'input':>9}{'cached':>9}{'output':>9}{'msgs':>6}",
                          self.C["dim"])
                 page = h - 4
                 for i, r in enumerate(rows[top:top + page]):
-                    self.put(2 + i, 1, f"{r['day']:<11}{LABEL.get(r['source'], r['source']):<17}{r['model'][:25]:<26}"
+                    label = profile_label(r[source_key])
+                    self.put(2 + i, 1, f"{r['day']:<11}{label[:label_width - 1]:<{label_width}}"
+                             f"{r['model'][:model_width - 1]:<{model_width}}"
                              f"{fmt(r['input']):>9}{fmt(r['cache_read']):>9}{fmt(r['output']):>9}{r['messages']:>6}")
                 who = self.cfg.get("username") or "(not set)"
-                self.put(h - 2, 1, f"{len(rows)} rows · username {who} · install {self.cfg['install_id'][:8]} · "
-                         f"no prompts, paths or email", self.C["dim"])
+                detail = "Local only. Press D from the main screen to pick." if local else f"Sharing as {who}"
+                self.put(h - 2, 1, f"{len(rows)} rows · {detail}", self.C["dim"])
                 self.put(h - 1, 1, "↑/↓ PgUp/PgDn scroll · Q/Esc back", self.C["dim"])
                 k = scr.getch()
                 if k in (ord("q"), ord("Q"), 27): break
@@ -377,7 +448,9 @@ class App:
             scr.timeout(100)
 
     def run_action(self, key):
-        {"S": self.a_send, "P": self.a_preview, "T": self.a_stats, "U": self.a_username, "C": self.a_supabase,
+        {"S": self.a_send, "P": self.a_preview, "L": lambda: self.a_preview(local=True),
+         "D": self.a_periods, "T": self.a_stats,
+         "U": self.a_username, "C": self.a_supabase,
          "R": lambda: (self.say("Rescanning…", "dim"), self.rescan())}[key]()
 
     def loop(self):
@@ -404,7 +477,7 @@ class App:
 
 def run():
     if curses is None:
-        sys.exit("curses unavailable. On Windows: pip install windows-curses")
+        sys.exit("curses unavailable. On Windows: py -m pip install windows-curses")
     if not sys.stdout.isatty():
         sys.exit("tokenpulse UI needs a terminal. Use `setup`, `preview`, `send` for scripts.")
     curses.wrapper(lambda scr: App(scr).loop())
