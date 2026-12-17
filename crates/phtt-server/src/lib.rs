@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderMap, Request};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, patch, post};
 use axum::Router;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
@@ -108,7 +108,10 @@ pub fn router(state: Shared) -> Router {
         .route("/api/device", delete(collector::delete_device))
         .route("/api/me", get(dashboard::me).patch(dashboard::update_me).delete(dashboard::delete_me))
         .route("/api/devices", get(dashboard::devices))
-        .route("/api/devices/{id}", delete(dashboard::delete_device))
+        .route(
+            "/api/devices/{id}",
+            patch(dashboard::update_device).delete(dashboard::delete_device),
+        )
         .route("/api/stream", get(dashboard::stream))
         .route("/api/stats", get(stats::stats))
         .route("/api/leaderboard", get(stats::leaderboard))

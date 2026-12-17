@@ -463,30 +463,64 @@ function sourceBadge(src) {
   return h('li', { class: `badge st-${state}`, title: tip }, label);
 }
 
+const deviceLabel = (d) => d.nickname || d.name;
+
 function renderDevices() {
   const devices = state.devices ?? [];
   $('#devices-empty').hidden = devices.length > 0;
   $('#devices').replaceChildren(
     ...devices.map((d) => {
+      const label = deviceLabel(d);
+      const rename = h('button', { class: 'btn small', type: 'button', 'aria-label': `Rename ${label}` }, 'Rename');
+      rename.addEventListener('click', () => renameDevice(d));
       const revoke = h('button', { class: 'btn small', type: 'button', disabled: d.revoked }, d.revoked ? 'Revoked' : 'Revoke');
-      revoke.setAttribute('aria-label', `Revoke ${d.name}`);
+      revoke.setAttribute('aria-label', `Revoke ${label}`);
       revoke.addEventListener('click', () => deviceAction(d, false));
-      const purge = h('button', { class: 'btn small danger-btn', type: 'button', 'aria-label': `Purge usage data of ${d.name}` }, 'Purge data');
+      const purge = h('button', { class: 'btn small danger-btn', type: 'button', 'aria-label': `Purge usage data of ${label}` }, 'Purge data');
       purge.addEventListener('click', () => deviceAction(d, true));
+      const reported = d.nickname && d.nickname !== d.name ? h('p', { class: 'meta reported-name', title: 'Name the collector reported when it paired' }, `reported as ${d.name}`) : null;
       return h(
         'li',
         { class: d.revoked ? 'device revoked' : 'device' },
         h(
           'div',
           {},
-          h('h3', {}, d.name, ' ', d.revoked ? h('span', { class: 'badge st-revoked' }, 'revoked') : null),
+          h('h3', {}, label, ' ', d.revoked ? h('span', { class: 'badge st-revoked' }, 'revoked') : null),
+          reported,
           h('p', { class: 'meta' }, `${d.platform} · collector ${d.cli_version} · last seen `, h('time', { 'data-id': d.id }, relTime(d.last_seen_ms))),
-          h('ul', { class: 'sources', 'aria-label': `Sources on ${d.name}` }, d.sources?.length ? d.sources.map(sourceBadge) : h('li', { class: 'badge st-none' }, 'no sources reported')),
+          h('ul', { class: 'sources', 'aria-label': `Sources on ${label}` }, d.sources?.length ? d.sources.map(sourceBadge) : h('li', { class: 'badge st-none' }, 'no sources reported')),
         ),
-        h('div', { class: 'actions' }, revoke, purge),
+        h('div', { class: 'actions' }, rename, revoke, purge),
       );
     }),
   );
+}
+
+function renameDialog(d) {
+  const dlg = $('#rename');
+  const input = $('#rename-input');
+  $('#rename-body').textContent = `This collector reported its name as "${d.name}". Pick a nickname to show on your dashboard instead, or leave it blank to use the reported name.`;
+  input.value = d.nickname ?? '';
+  input.placeholder = d.name;
+  dlg.returnValue = '';
+  dlg.showModal();
+  input.select();
+  return new Promise((resolve) =>
+    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok' ? input.value.trim() : null), { once: true }),
+  );
+}
+
+async function renameDevice(d) {
+  const nickname = await renameDialog(d);
+  if (nickname === null || nickname === (d.nickname ?? '')) return;
+  try {
+    await api(`/api/devices/${encodeURIComponent(d.id)}`, { method: 'PATCH', body: { nickname: nickname || null } });
+    toast(nickname ? `Renamed to ${nickname}` : `Reset to ${d.name}`);
+    await loadDevices();
+  } catch (err) {
+    if (onAuthLost(err)) return;
+    toast(`Could not rename: ${err.message}`);
+  }
 }
 
 function tickTimes() {
@@ -499,13 +533,13 @@ function tickTimes() {
 async function deviceAction(d, purge) {
   const ok = await confirmDialog(
     purge
-      ? { title: `Purge data from ${d.name}?`, body: 'This revokes the device and permanently deletes every usage record it sent. Your totals will drop.', confirmLabel: 'Revoke and purge' }
-      : { title: `Revoke ${d.name}?`, body: 'Its collector stops working immediately. Usage it already sent stays in your totals.', confirmLabel: 'Revoke device' },
+      ? { title: `Purge data from ${deviceLabel(d)}?`, body: 'This revokes the device and permanently deletes every usage record it sent. Your totals will drop.', confirmLabel: 'Revoke and purge' }
+      : { title: `Revoke ${deviceLabel(d)}?`, body: 'Its collector stops working immediately. Usage it already sent stays in your totals.', confirmLabel: 'Revoke device' },
   );
   if (!ok) return;
   try {
     await api(`/api/devices/${encodeURIComponent(d.id)}${purge ? '?purge=1' : ''}`, { method: 'DELETE' });
-    toast(purge ? `Purged ${d.name}` : `Revoked ${d.name}`);
+    toast(purge ? `Purged ${deviceLabel(d)}` : `Revoked ${deviceLabel(d)}`);
     await Promise.all([loadDevices(), purge ? loadStats() : null]);
     $('#devices-h').focus();
   } catch (err) {

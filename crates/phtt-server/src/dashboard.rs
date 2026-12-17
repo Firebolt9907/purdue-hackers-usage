@@ -143,7 +143,7 @@ pub async fn devices(
                 sources.entry(device_id).or_default().push(source);
             }
             let mut stmt = conn.prepare(
-                "SELECT id, name, platform, cli_version, created_ms, last_seen_ms, revoked
+                "SELECT id, name, platform, cli_version, created_ms, last_seen_ms, revoked, nickname
                  FROM devices WHERE user_id = ?1 ORDER BY revoked, created_ms DESC",
             )?;
             let devices = stmt
@@ -158,6 +158,7 @@ pub async fn devices(
                         "created_ms": r.get::<_, Option<i64>>(4)?,
                         "last_seen_ms": r.get::<_, Option<i64>>(5)?,
                         "revoked": r.get::<_, Option<i64>>(6)?.unwrap_or(0) != 0,
+                        "nickname": r.get::<_, Option<String>>(7)?,
                     }))
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -165,6 +166,52 @@ pub async fn devices(
         })
         .await?;
     Ok(Json(json!({ "devices": devices })))
+}
+
+pub const NICKNAME_MAX: usize = 64;
+
+#[derive(Deserialize)]
+pub struct DeviceUpdate {
+    /// `null` or blank clears the nickname so the reported device name shows again.
+    nickname: Option<String>,
+}
+
+/// Trims a requested nickname; `Ok(None)` means clear it.
+fn normalize_nickname(raw: Option<&str>) -> Result<Option<String>, ApiError> {
+    let Some(nick) = raw.map(str::trim).filter(|n| !n.is_empty()) else {
+        return Ok(None);
+    };
+    if nick.chars().count() > NICKNAME_MAX || nick.chars().any(char::is_control) {
+        return Err(ApiError::bad_request(format!(
+            "nickname must be at most {NICKNAME_MAX} characters with no control characters"
+        )));
+    }
+    Ok(Some(nick.to_string()))
+}
+
+/// `PATCH /api/devices/{id}`: sets or clears a dashboard nickname for one of the caller's devices.
+/// The collector-reported `name` is left alone, so the original hostname stays visible.
+pub async fn update_device(
+    State(state): State<Shared>,
+    user: SessionUser,
+    Path(id): Path<String>,
+    ApiJson(body): ApiJson<DeviceUpdate>,
+) -> Result<Json<Value>, ApiError> {
+    let nickname = normalize_nickname(body.nickname.as_deref())?;
+    let updated = state
+        .db
+        .call(move |conn| {
+            let owned = conn.execute(
+                "UPDATE devices SET nickname = ?1 WHERE id = ?2 AND user_id = ?3",
+                params![nickname, id, user.user_id],
+            )?;
+            if owned == 0 {
+                return Err(ApiError::not_found());
+            }
+            Ok(json!({ "id": id, "nickname": nickname }))
+        })
+        .await?;
+    Ok(Json(updated))
 }
 
 /// `DELETE /api/devices/{id}`: revokes one of the caller's devices, optionally purging its usage.
@@ -234,7 +281,20 @@ pub async fn stream(
 
 #[cfg(test)]
 mod tests {
-    use super::valid_handle;
+    use super::{normalize_nickname, valid_handle, NICKNAME_MAX};
+
+    #[test]
+    fn nickname_rules() {
+        assert_eq!(normalize_nickname(None).unwrap(), None);
+        assert_eq!(normalize_nickname(Some("   ")).unwrap(), None);
+        assert_eq!(
+            normalize_nickname(Some("  work mac ")).unwrap().as_deref(),
+            Some("work mac")
+        );
+        assert!(normalize_nickname(Some(&"é".repeat(NICKNAME_MAX))).is_ok());
+        assert!(normalize_nickname(Some(&"a".repeat(NICKNAME_MAX + 1))).is_err());
+        assert!(normalize_nickname(Some("bad\nname")).is_err());
+    }
 
     #[test]
     fn handle_rules() {

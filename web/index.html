@@ -249,6 +249,21 @@
     </form>
   </dialog>
 
+  <dialog id="rename" aria-labelledby="rename-title">
+    <form method="dialog" id="rename-form">
+      <h2 id="rename-title">Rename device</h2>
+      <p id="rename-body"></p>
+      <div class="field">
+        <label for="rename-input">Nickname</label>
+        <input id="rename-input" type="text" maxlength="64" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="actions">
+        <button class="btn" value="cancel" formnovalidate>Cancel</button>
+        <button class="btn" value="ok">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

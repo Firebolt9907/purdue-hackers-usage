@@ -290,6 +290,67 @@ async fn revoked_devices_get_401_and_keep_usage_unless_purged() {
 }
 
 #[tokio::test]
+async fn device_nicknames_override_the_reported_name_and_are_owner_only() {
+    let s = TestServer::start().await;
+    let alice = s.login("alice").await;
+    let bob = s.login("bob").await;
+    let dev = s.pair("alice").await;
+    let path = format!("/api/devices/{}", dev.device_id);
+    let rename =
+        |cookie: &str, body: Value| s.session(Method::PATCH, &path, cookie).json(&body).send();
+    let nickname = |devices: &Value| devices["devices"][0]["nickname"].clone();
+
+    let before = s.get_json("/api/devices", &alice).await;
+    assert_eq!(nickname(&before), Value::Null);
+    let reported = before["devices"][0]["name"].clone();
+
+    let res = rename(&alice, json!({ "nickname": "  work mac  " }))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.json::<Value>().await.unwrap()["nickname"], "work mac");
+    let after = s.get_json("/api/devices", &alice).await;
+    assert_eq!(nickname(&after), "work mac");
+    assert_eq!(
+        after["devices"][0]["name"], reported,
+        "reported name is kept"
+    );
+
+    for bad in [
+        json!({ "nickname": "a".repeat(65) }),
+        json!({ "nickname": "x\ty" }),
+    ] {
+        let res = rename(&alice, bad).await.unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    }
+    let res = rename(&bob, json!({ "nickname": "mine now" }))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        nickname(&s.get_json("/api/devices", &alice).await),
+        "work mac"
+    );
+
+    let res = rename(&alice, json!({ "nickname": "" })).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        nickname(&s.get_json("/api/devices", &alice).await),
+        Value::Null
+    );
+    let res = rename(&alice, json!({ "nickname": "laptop" }))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let res = rename(&alice, json!({ "nickname": null })).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        nickname(&s.get_json("/api/devices", &alice).await),
+        Value::Null
+    );
+}
+
+#[tokio::test]
 async fn users_cannot_read_or_purge_each_other() {
     let s = TestServer::start().await;
     let alice = s.login("alice").await;
