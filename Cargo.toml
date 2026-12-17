@@ -12,7 +12,7 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/jeffthepineapple/ph-token-tracker"
-rust-version = "1.80"
+rust-version = "1.91"
 
 [workspace.dependencies]
 anyhow = "1"

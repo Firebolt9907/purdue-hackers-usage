@@ -1,0 +1,3 @@
+{"type":"session","id":"p2","cwd":"/y","version":3}
+{"type":"message","id":"zz","timestamp":"2026-01-01T10:00:01.000Z","message":{"role":"assistant","provider":"openai","model":"gpt-5","timestamp":1767261601000,"usage":{"input":11,"output":22,"cacheRead":0,"cacheWrite":0,"totalTokens":33}}}
+{"type":"message","id":"zy","timestamp":"2026-01-01T10:00:01.000Z","message":{"role":"assistant","usage":{"input":

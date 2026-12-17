@@ -1,0 +1,4 @@
+{"type":"session","id":"p1","cwd":"/x","version":3}
+{"type":"message","id":"a1","timestamp":"2026-01-01T10:00:01.000Z","message":{"role":"assistant","provider":"openai","model":"gpt-5","timestamp":1767261601000,"usage":{"input":11,"output":22,"cacheRead":0,"cacheWrite":0,"totalTokens":33}}}
+{"type":"usage","id":"a2","timestamp":"2026-01-01T10:00:02.000Z","kind":"cache-warm","provider":"anthropic","model":"claude-sonnet-4","usage":{"input":0,"output":1,"cacheRead":500,"cacheWrite":0,"totalTokens":501}}
+{"type":"branch_summary","id":"a3","timestamp":"2026-01-01T10:00:03.000Z","provider":"openai","model":"gpt-5","usage":{"input":7,"output":8,"cacheRead":9,"cacheWrite":10,"totalTokens":34}}

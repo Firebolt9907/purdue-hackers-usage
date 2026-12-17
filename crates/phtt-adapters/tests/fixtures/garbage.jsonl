@@ -1,0 +1,6 @@
+not json at all "usage" token_count
+{"type":"assistant","message":"usage"}
+{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":"x"}}} "usage"
+[1,2,3] "usage"
+{"type":"message","message":{"usage":{"input":"many"}}}
+{"type":"assistant","timestamp":"2026-01-01T10:00:00.000Z","message":{"id":"m","usage":{"input_tokens":1,"outpu

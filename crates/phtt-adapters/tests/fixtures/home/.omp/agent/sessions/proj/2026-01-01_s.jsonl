@@ -1,0 +1,6 @@
+{"type":"session","id":"s1","cwd":"/x","version":3}
+{"type":"message","id":"e1","timestamp":"2026-01-01T10:00:00.000Z","message":{"role":"user","content":"usage"}}
+{"type":"message","id":"e2","timestamp":"2026-01-01T10:00:01.000Z","message":{"role":"assistant","provider":"anthropic","model":"claude-sonnet-4","responseId":"resp_1","timestamp":1767261601500,"usage":{"input":10,"output":20,"cacheRead":30,"cacheWrite":40,"totalTokens":100,"cost":{"total":0.1}}}}
+{"type":"model_usage","id":"e3","timestamp":"2026-01-01T10:00:02.000Z","provider":"openai","model":"gpt-5-mini","purpose":"title","role":"smol","usage":{"input":5,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":7}}
+{"type":"model_usage","id":"e4","timestamp":"2026-01-01T10:00:03.000Z","provider":"openai","model":"gpt-5-mini","usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":0}}
+{"type":"compaction","id":"e5","timestamp":"2026-01-01T10:00:04.000Z","provider":"anthropic","model":"claude-sonnet-4","usage":{"input":1,"output":2,"cacheRead":3,"cacheWrite":4,"totalTokens":10}}
