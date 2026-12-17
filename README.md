@@ -14,13 +14,13 @@ still shows community Antigravity usage. Its collector, totals, and leaderboard 
 Linux and macOS:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://jeffthepineapple.github.io/purdue-hackers-usage/install.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://tokens.phack.sh/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://jeffthepineapple.github.io/purdue-hackers-usage/install.ps1 | iex
+irm https://tokens.phack.sh/install.ps1 | iex
 ```
 
 The installer puts `phtt` in `~/.local/bin` (Windows: `%LOCALAPPDATA%\phtokentracker\bin`), with no

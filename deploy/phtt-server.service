@@ -1,0 +1,21 @@
+# User unit for the shared Purdue Hackers server. Installed by deploy/phack.sh.
+[Unit]
+Description=Purdue Hackers Usage server
+After=network-online.target
+
+[Service]
+Environment=PUBLIC_URL=https://tokens.phack.sh
+Environment=BIND=127.0.0.1:18787
+Environment=DATABASE_PATH=/proj/tokens/data/phtt.db
+Environment=CLIENT_IP_HEADER=X-Forwarded-For
+ExecStart=/proj/tokens/bin/phtt-server
+Restart=on-failure
+RestartSec=3
+MemoryHigh=384M
+MemoryMax=512M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/proj/tokens/data
+
+[Install]
+WantedBy=default.target

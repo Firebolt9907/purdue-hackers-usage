@@ -20,10 +20,11 @@ sign-in redirect goes back to `{PUBLIC_URL}/auth/callback`. Use the exact public
 with no trailing slash and no path. A mismatch makes sign-in fail with a redirect or client
 metadata error. An https origin also turns on the `Secure` flag on the session cookie.
 
-Use `https://usage.purduehackers.com` only after Purdue Hackers assigns the DNS name and TLS
-works. GitHub Pages at
-[jeffthepineapple.github.io/purdue-hackers-usage](https://jeffthepineapple.github.io/purdue-hackers-usage/)
-hosts the install page and the CLI client metadata. It does not host the server or accept uploads.
+Production is `https://tokens.phack.sh`. The server serves the dashboard, the installers
+(`/install.sh`, `/install.ps1`) and both client metadata documents from that one origin. The CLI's
+compiled-in `client_id` is `https://tokens.phack.sh/oauth/cli.json`, so the hostname is part of the
+product and moving it means shipping a new collector.
+
 The separate [AGY tracker](https://jeffthepineapple.github.io/purdue-hackers-antigravity-usage/)
 continues to use its own storage. Do not send `phtt` events or Purdue Hackers ID credentials to it.
 
@@ -43,23 +44,29 @@ The container runs as a non-root user, keeps data in the `/data` volume, and has
 that calls `/healthz`. Put a TLS-terminating proxy in front of it and set `PUBLIC_URL` to the
 proxy's public origin. For local work without Docker, see "Development" in the README.
 
-## Fly.io
+## Purdue Hackers server (`phack.sh`)
 
-The repository ships a `fly.toml` (internal port 8787, volume at `/data`, `/healthz` check,
-auto-stop off because the dashboard keeps SSE connections open). Run it as a single machine:
-SQLite lives on one volume.
+Production runs as the `p-tokens` project account on the shared Rocky Linux 9 server. The
+[server guide](https://purduehackers.notion.site/server-guide) covers accounts and quotas.
 
-```sh
-fly launch --no-deploy --copy-config --name <your-app>
-fly volumes create phtt_data --region ord --size 1
-fly secrets set PUBLIC_URL=https://<your-app>.fly.dev    # or edit [env] PUBLIC_URL in fly.toml
-fly deploy
-curl -fsS https://<your-app>.fly.dev/healthz
-```
+1. An admin points Caddy at the service. `/etc/caddy/Caddyfile.d/p-tokens.caddyfile` must contain
 
-`PUBLIC_URL` is not secret, so setting it under `[env]` in `fly.toml` works as well. Pick one
-place; a secret overrides `[env]`. With a custom domain, run `fly certs add <domain>` and set
-`PUBLIC_URL` to `https://<domain>` before you redeploy.
+   ```caddyfile
+   tokens.phack.sh {
+   	import common
+   	reverse_proxy * http://127.0.0.1:18787
+   }
+   ```
+
+2. `loginctl enable-linger p-tokens` keeps the user service running after logout.
+3. Install Rust for `p-tokens` with rustup, clone this repository to `/proj/tokens/src`, then run
+   `sudo -u p-tokens sh -c 'cd /proj/tokens/src && sh deploy/phack.sh'`. The script builds
+   `phtt-server`, installs it to `/proj/tokens/bin`, installs `deploy/phtt-server.service` as a user
+   unit, restarts it and checks `/healthz`. The server listens on `127.0.0.1:18787` only. The
+   database is `/proj/tokens/data/phtt.db`.
+4. Update with `git pull` in the checkout and run the same script again.
+
+The server has no managed backups. Copy the database off the machine on a schedule, as below.
 
 ## Point shipped binaries at your server
 
@@ -88,13 +95,12 @@ docker cp phtt:/data/backup.db ./phtt-$(date +%F).db
 docker exec phtt rm /data/backup.db
 ```
 
-Fly:
+Purdue Hackers server:
 
 ```sh
-fly ssh console -C "sqlite3 /data/phtt.db '.backup /data/backup.db'"
-fly ssh sftp get /data/backup.db ./phtt-$(date +%F).db
-fly ssh console -C "rm /data/backup.db"
+sudo -u p-tokens sqlite3 /proj/tokens/data/phtt.db ".backup /proj/tokens/data/backup.db"
+scp -P 10022 <you>@phack.sh:/proj/tokens/data/backup.db ./phtt-$(date +%F).db
+sudo -u p-tokens rm /proj/tokens/data/backup.db
 ```
 
-Fly also snapshots volumes daily by default (`fly volumes snapshots list`). To restore, stop the
-app, put the backup at `/data/phtt.db`, and start it again.
+To restore, stop the service, put the backup at `/proj/tokens/data/phtt.db`, and start it again.
