@@ -1,0 +1,14 @@
+target
+.git
+.github
+.tokensave
+.env
+*.db
+*.db-wal
+*.db-shm
+node_modules
+docs
+scripts
+README.md
+fly.toml
+Dockerfile

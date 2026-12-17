@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phtokentracker</title>
+<meta name="description" content="A small background collector that shows your coding agent token usage on a live dashboard. Sign in with Purdue Hackers ID.">
+<meta name="color-scheme" content="dark light">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<header class="wrap">
+  <h1>phtokentracker</h1>
+  <p class="lede">A small background collector for your coding agents. It reads the token counts your agents already write to disk and sends only those numbers to a live dashboard. Sign-in is <a href="https://id.purduehackers.com">Purdue Hackers ID</a>.</p>
+</header>
+
+<main class="wrap">
+  <section id="install">
+    <h2>Install</h2>
+    <p>One command. It installs <code>phtt</code> to your home directory without sudo, then walks you through setup.</p>
+
+    <h3>Linux and macOS</h3>
+    <div class="cmd">
+      <pre><code id="cmd-sh">curl --proto '=https' --tlsv1.2 -LsSf https://jeffthepineapple.github.io/ph-token-tracker/install.sh | sh</code></pre>
+      <button type="button" class="copy" data-copy="cmd-sh">Copy</button>
+    </div>
+
+    <h3>Windows (PowerShell)</h3>
+    <div class="cmd">
+      <pre><code id="cmd-ps">irm https://jeffthepineapple.github.io/ph-token-tracker/install.ps1 | iex</code></pre>
+      <button type="button" class="copy" data-copy="cmd-ps">Copy</button>
+    </div>
+
+    <p class="note">The installer downloads a release archive from GitHub, checks its SHA-256 against the published checksum, and refuses to continue on a mismatch. Re-running it upgrades safely. Read the scripts first if you like: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>.</p>
+  </section>
+
+  <section id="collected">
+    <h2>What is collected</h2>
+    <p>Each usage record has exactly these fields.</p>
+    <table>
+      <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>timestamp</td><td>When the request happened</td></tr>
+        <tr><td>agent</td><td>Which tool made it (Codex, Claude Code, OMP, Pi)</td></tr>
+        <tr><td>provider, model</td><td>For example a provider name and a model name</td></tr>
+        <tr><td>input, output</td><td>Token counts</td></tr>
+        <tr><td>cache read, cache write</td><td>Token counts</td></tr>
+        <tr><td>reasoning</td><td>Token count</td></tr>
+        <tr><td>device id, event id</td><td>Random identifiers, so a record is counted once</td></tr>
+      </tbody>
+    </table>
+    <h3>Never collected</h3>
+    <ul>
+      <li>Prompts and responses</li>
+      <li>Tool calls and their output</li>
+      <li>File paths and project names</li>
+      <li>Secrets and environment variables</li>
+      <li>Raw transcripts</li>
+    </ul>
+    <p>Run <code>phtt preview</code> to see the exact records that would be sent before anything leaves your machine.</p>
+  </section>
+
+  <section id="agents">
+    <h2>Supported agents</h2>
+    <p>The collector only reads history files your agents already write. It never edits an agent's configuration and never wraps or proxies a request.</p>
+    <table>
+      <thead><tr><th>Agent</th><th>What it reads</th></tr></thead>
+      <tbody>
+        <tr><td>Codex</td><td>Session files under <code>~/.codex</code></td></tr>
+        <tr><td>Claude Code</td><td>Project transcripts under <code>~/.claude</code>, token counts only</td></tr>
+        <tr><td>OMP</td><td>Session files under <code>~/.omp</code></td></tr>
+        <tr><td>Pi</td><td>Pi session files</td></tr>
+        <tr><td>T3 Code</td><td>Detected as the host an agent ran in. Usage comes from the agents above.</td></tr>
+      </tbody>
+    </table>
+    <p>Run <code>phtt sources</code> to see which of these were found on your machine and their exact paths.</p>
+  </section>
+
+  <section id="control">
+    <h2>Pause, preview, uninstall</h2>
+    <dl>
+      <dt><code>phtt preview</code></dt><dd>Show what would be sent, without sending it.</dd>
+      <dt><code>phtt pause</code> and <code>phtt resume</code></dt><dd>Stop and restart reporting.</dd>
+      <dt><code>phtt status</code> and <code>phtt doctor</code></dt><dd>Check the collector and diagnose problems.</dd>
+      <dt><code>phtt uninstall</code></dt><dd>Remove the collector and revoke this device on the server.</dd>
+    </dl>
+    <p>You can also revoke a device or delete your account and its data from the dashboard.</p>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p><a href="https://github.com/jeffthepineapple/ph-token-tracker">Source on GitHub</a> &middot; <a href="https://github.com/jeffthepineapple/ph-token-tracker/blob/main/docs/api.md">API contract</a> &middot; MIT license</p>
+</footer>
+</body>
+</html>

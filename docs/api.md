@@ -167,3 +167,7 @@ Each archive has `<archive>.sha256` beside it, whose content is `<hex>  <archive
 archive there is one top-level directory named like the archive without its extension, holding
 `phtt` (or `phtt.exe`). Release downloads use
 `https://github.com/jeffthepineapple/ph-token-tracker/releases/latest/download/<archive>`.
+
+Additional server variables: `CLIENT_IP_HEADER` (for example `Fly-Client-IP`) names the proxy header
+that carries the client address, so per-IP rate limits work behind a proxy. `PHTT_DEV_LOGIN=1`
+enables `POST /auth/dev-login` and is refused unless `PUBLIC_URL` is a loopback address.

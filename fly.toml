@@ -1,0 +1,36 @@
+# Change `app` to a name that is free on Fly, or let `fly launch --no-deploy`
+# rewrite it. PUBLIC_URL must match the final https origin exactly.
+app = "ph-token-tracker"
+primary_region = "ord"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PUBLIC_URL = "https://ph-token-tracker.fly.dev"
+  DATABASE_PATH = "/data/phtt.db"
+  BIND = "0.0.0.0:8787"
+  CLIENT_IP_HEADER = "Fly-Client-IP"
+
+[[mounts]]
+  source = "phtt_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  # The dashboard holds SSE connections, which a stopped machine would drop.
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

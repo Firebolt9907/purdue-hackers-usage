@@ -34,11 +34,18 @@ impl Env {
             .iter()
             .filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_string(), v)))
             .collect();
-        Env { home, vars, extra_roots: HashMap::new() }
+        Env {
+            home,
+            vars,
+            extra_roots: HashMap::new(),
+        }
     }
 
     pub fn var(&self, key: &str) -> Option<&str> {
-        self.vars.get(key).map(String::as_str).filter(|v| !v.is_empty())
+        self.vars
+            .get(key)
+            .map(String::as_str)
+            .filter(|v| !v.is_empty())
     }
 }
 
@@ -94,7 +101,12 @@ pub trait Adapter: Send + Sync {
             .iter()
             .map(|root| count_session_files(self, root))
             .sum();
-        Discovery { agent: self.agent(), roots, session_files, hosts: Vec::new() }
+        Discovery {
+            agent: self.agent(),
+            roots,
+            session_files,
+            hosts: Vec::new(),
+        }
     }
 }
 
@@ -102,7 +114,9 @@ fn count_session_files<A: Adapter + ?Sized>(adapter: &A, root: &Path) -> usize {
     let mut count = 0;
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
             match entry.file_type() {
