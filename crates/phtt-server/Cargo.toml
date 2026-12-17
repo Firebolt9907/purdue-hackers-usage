@@ -1,0 +1,11 @@
+[package]
+name = "phtt-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "PH Token Tracker ingestion server and dashboard"
+
+[dependencies]
+phtt-core.workspace = true
+anyhow.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "phtt-adapters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Session-history adapters for Codex, Claude Code, OMP, and Pi"
+
+[dependencies]
+phtt-core.workspace = true
+serde_json.workspace = true

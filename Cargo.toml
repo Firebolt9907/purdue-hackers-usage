@@ -1,0 +1,38 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/phtt-core",
+    "crates/phtt-adapters",
+    "crates/phtt",
+    "crates/phtt-server",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/jeffthepineapple/ph-token-tracker"
+rust-version = "1.80"
+
+[workspace.dependencies]
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+tracing = "0.1"
+phtt-core = { path = "crates/phtt-core" }
+phtt-adapters = { path = "crates/phtt-adapters" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# Config for cargo-dist (https://github.com/axodotdev/cargo-dist) release builds.
+[profile.dist]
+inherits = "release"

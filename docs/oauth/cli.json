@@ -1,0 +1,9 @@
+{
+  "client_id": "https://jeffthepineapple.github.io/ph-token-tracker/oauth/cli.json",
+  "client_name": "PH Token Tracker CLI",
+  "client_uri": "https://github.com/jeffthepineapple/ph-token-tracker",
+  "grant_types": ["urn:ietf:params:oauth:grant-type:device_code"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "scope": "openid profile"
+}
