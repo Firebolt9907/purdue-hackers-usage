@@ -1,97 +1,108 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="arrow">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Purdue Hackers Usage</title>
-<meta name="description" content="A small background collector that shows your coding agent token usage on a live dashboard. Sign in with Purdue Hackers ID.">
-<meta name="color-scheme" content="dark light">
+<title>Purdue Hackers Usage | Collector install</title>
+<meta name="description" content="Install the Purdue Hackers token collector for Codex, Claude Code, OMP, and Pi.">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="theme-color" content="#fbf7ec">
+<meta property="og:title" content="Purdue Hackers Usage | Collector install">
+<meta property="og:description" content="Install the Purdue Hackers token collector for Codex, Claude Code, OMP, and Pi.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeffthepineapple.github.io/purdue-hackers-usage/">
+<meta property="og:image" content="https://jeffthepineapple.github.io/purdue-hackers-usage/share.jpg">
+<link rel="canonical" href="https://jeffthepineapple.github.io/purdue-hackers-usage/">
+<link rel="icon" href="assets/glider.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://components.purduehackers.com" crossorigin>
+<link rel="stylesheet" href="assets/ph.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/moments/counter-rolls/moment.css">
 <link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/moments/moments.js"></script>
 <script src="site.js" defer></script>
 </head>
 <body>
-<header class="wrap">
-  <h1>Purdue Hackers Usage</h1>
-  <p class="lede">A small background collector for your coding agents. It reads the token counts your agents already write to disk and sends only those numbers to a live dashboard. Sign-in is <a href="https://id.purduehackers.com">Purdue Hackers ID</a>.</p>
-  <p>Looking for Antigravity? The <a href="https://jeffthepineapple.github.io/purdue-hackers-antigravity-usage/">AGY usage dashboard</a> still shows separate community totals.</p>
+<!-- Software · Purdue Hackers cream/black/yellow and official type · centred hero · brand dither ground · counter-rolls · nav-centre · footer-statement · square arrow actions -->
+<header class="nav site-head">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="wrap nav-centre">
+    <a class="brand" href="https://www.purduehackers.com/">
+      <img src="assets/glider.svg" width="21" height="21" alt=""> Purdue Hackers
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="#install">Install collector</a>
+      <a href="#collector">Usage records</a>
+      <a href="https://jeffthepineapple.github.io/purdue-hackers-antigravity-usage/">AGY usage</a>
+    </nav>
+  </div>
 </header>
-
-<main class="wrap">
-  <section id="install">
-    <h2>Install</h2>
-    <p>These commands install <code>phtt</code> without sudo once a GitHub release is available. The installer then walks you through setup.</p>
-
-    <h3>Linux and macOS</h3>
-    <div class="cmd">
-      <pre><code id="cmd-sh">curl --proto '=https' --tlsv1.2 -LsSf https://jeffthepineapple.github.io/purdue-hackers-usage/install.sh | sh</code></pre>
-      <button type="button" class="copy" data-copy="cmd-sh">Copy</button>
+<main id="main" tabindex="-1">
+  <section id="install" class="hero hero--centred" style="--h: 1" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text">
+      <div class="hero__c">
+        <h1 id="hero-h" data-enter-whole>Coding agent <br>token usage<span>.</span></h1>
+        <p class="hero__lead">Collect token counts from 4 coding agents: Codex, Claude Code, OMP, and Pi. Prompts and replies stay local.</p>
+      </div>
+      <div class="hero__window" data-visual>
+        <div class="app-frame dark" data-ui role="group" aria-labelledby="install-title">
+          <div class="terminal-bar">
+            <p id="install-title">Collector setup</p>
+            <a href="https://github.com/jeffthepineapple/purdue-hackers-usage/releases">Check releases</a>
+          </div>
+          <div class="terminal-body">
+            <div class="command">
+              <p class="command-label">Linux and macOS</p>
+              <pre><code id="cmd-sh">curl --proto '=https' --tlsv1.2 -LsSf https://jeffthepineapple.github.io/purdue-hackers-usage/install.sh | sh</code></pre>
+              <button type="button" class="btn copy" data-copy="cmd-sh" aria-label="Copy install command for Linux and macOS">Copy command</button>
+            </div>
+            <div class="command">
+              <p class="command-label">Windows PowerShell</p>
+              <pre><code id="cmd-ps">irm https://jeffthepineapple.github.io/purdue-hackers-usage/install.ps1 | iex</code></pre>
+              <button type="button" class="btn copy" data-copy="cmd-ps" aria-label="Copy install command for Windows PowerShell">Copy command</button>
+            </div>
+            <p class="install-note">A published release is required. Review the <a href="install.sh">shell script</a> or <a href="install.ps1">PowerShell script</a> before running it.</p>
+            <p class="sr-only" id="copy-status" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+  <section id="collector" class="section collector dark" style="--h: 1" aria-labelledby="collector-title">
+    <div class="wrap">
+      <h2 id="collector-title">Your usage records<span>.</span></h2>
+      <p class="section-lead">Sign in with <a href="https://id.purduehackers.com/">Purdue Hackers ID</a>. Run <code>phtt preview</code> to see what would be sent before anything leaves your computer.</p>
+      <dl class="stats" data-moment="counter-rolls">
+        <div><dt>Agent histories</dt><dd class="t-stat">4</dd></div>
+        <div><dt>Operating systems</dt><dd class="t-stat">3</dd></div>
+        <div><dt>Optional agent hooks</dt><dd class="t-stat">2</dd></div>
+      </dl>
+      <div class="details-grid">
+        <article>
+          <h3>Token counts and identifiers</h3>
+          <p>Time, agent, host, provider, model, token counts, and device and event IDs. Tool output, file paths, project names, and secrets stay local.</p>
+        </article>
+        <article>
+          <h3>T3 Code and Antigravity</h3>
+          <p>T3 usage comes from supported agents, not a second count. Antigravity has its own <a href="https://jeffthepineapple.github.io/purdue-hackers-antigravity-usage/">community dashboard</a>.</p>
+        </article>
+        <article>
+          <h3>Collector controls</h3>
+          <p>Run <code>phtt sources</code> to find your histories or <code>phtt pause</code> to stop reporting. See the <a href="https://github.com/jeffthepineapple/purdue-hackers-usage#commands">command guide</a> for hooks and removal.</p>
+        </article>
+      </div>
+      <a class="btn source" href="https://github.com/jeffthepineapple/purdue-hackers-usage">Browse source <span aria-hidden="true">↗</span></a>
+      <footer class="footer-statement" role="contentinfo">
+        <a class="brand" href="https://www.purduehackers.com/"><img src="assets/glider.svg" width="21" height="21" alt="" loading="lazy"> Purdue Hackers</a>
+        <nav aria-label="Project links">
+          <a href="https://github.com/jeffthepineapple/purdue-hackers-usage/blob/main/docs/api.md">Read API contract</a>
+        </nav>
+      </footer>
     </div>
-
-    <h3>Windows (PowerShell)</h3>
-    <div class="cmd">
-      <pre><code id="cmd-ps">irm https://jeffthepineapple.github.io/purdue-hackers-usage/install.ps1 | iex</code></pre>
-      <button type="button" class="copy" data-copy="cmd-ps">Copy</button>
-    </div>
-
-    <p class="note">The installer downloads a release archive from GitHub, checks its SHA-256 against the published checksum, and refuses to continue on a mismatch. Re-running it upgrades safely. Read the scripts first if you like: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>.</p>
-  </section>
-
-  <section id="collected">
-    <h2>What is collected</h2>
-    <p>Each usage record has exactly these fields.</p>
-    <table>
-      <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
-      <tbody>
-        <tr><td>timestamp</td><td>When the request happened</td></tr>
-        <tr><td>agent</td><td>Which tool made it (Codex, Claude Code, OMP, Pi)</td></tr>
-        <tr><td>provider, model</td><td>For example a provider name and a model name</td></tr>
-        <tr><td>input, output</td><td>Token counts</td></tr>
-        <tr><td>cache read, cache write</td><td>Token counts</td></tr>
-        <tr><td>reasoning</td><td>Token count</td></tr>
-        <tr><td>device id, event id</td><td>Random identifiers, so a record is counted once</td></tr>
-      </tbody>
-    </table>
-    <h3>Never collected</h3>
-    <ul>
-      <li>Prompts and responses</li>
-      <li>Tool calls and their output</li>
-      <li>File paths and project names</li>
-      <li>Secrets and environment variables</li>
-      <li>Raw transcripts</li>
-    </ul>
-    <p>Run <code>phtt preview</code> to see the exact records that would be sent before anything leaves your machine.</p>
-  </section>
-
-  <section id="agents">
-    <h2>Supported agents</h2>
-    <p>The collector only reads history files your agents already write. It never edits an agent's configuration and never wraps or proxies a request.</p>
-    <table>
-      <thead><tr><th>Agent</th><th>What it reads</th></tr></thead>
-      <tbody>
-        <tr><td>Codex</td><td>Session files under <code>~/.codex</code></td></tr>
-        <tr><td>Claude Code</td><td>Project transcripts under <code>~/.claude</code>, token counts only</td></tr>
-        <tr><td>OMP</td><td>Session files under <code>~/.omp</code></td></tr>
-        <tr><td>Pi</td><td>Pi session files</td></tr>
-        <tr><td>T3 Code</td><td>Detected as the host an agent ran in. Usage comes from the agents above.</td></tr>
-      </tbody>
-    </table>
-    <p>Run <code>phtt sources</code> to see which of these were found on your machine and their exact paths.</p>
-  </section>
-
-  <section id="control">
-    <h2>Pause, preview, uninstall</h2>
-    <dl>
-      <dt><code>phtt preview</code></dt><dd>Show what would be sent, without sending it.</dd>
-      <dt><code>phtt pause</code> and <code>phtt resume</code></dt><dd>Stop and restart reporting.</dd>
-      <dt><code>phtt status</code> and <code>phtt doctor</code></dt><dd>Check the collector and diagnose problems.</dd>
-      <dt><code>phtt uninstall</code></dt><dd>Remove the collector and revoke this device on the server.</dd>
-    </dl>
-    <p>You can also revoke a device or delete your account and its data from the dashboard.</p>
   </section>
 </main>
-
-<footer class="wrap">
-  <p><a href="https://github.com/jeffthepineapple/purdue-hackers-usage">Source on GitHub</a> &middot; <a href="https://github.com/jeffthepineapple/purdue-hackers-usage/blob/main/docs/api.md">API contract</a> &middot; MIT license</p>
-</footer>
 </body>
 </html>
