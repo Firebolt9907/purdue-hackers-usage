@@ -4,7 +4,7 @@ import { renderChart, SERIES } from './chart.js';
 import { agentName, compact, dayLabel, exact, fmtUsd, relTime, rowTotal, utcDay } from './format.js';
 import { estimateCost } from './pricing.js';
 
-const BASE = 'https://jeffthepineapple.github.io/purdue-hackers-usage';
+const BASE = location.origin;
 const INSTALLS = [
   ['macOS and Linux', `curl --proto '=https' --tlsv1.2 -LsSf ${BASE}/install.sh | sh`],
   ['Windows (PowerShell)', `irm ${BASE}/install.ps1 | iex`],
@@ -35,6 +35,7 @@ const els = {
   dash: $('#dash'),
   live: $('#live'),
   liveText: $('#live-text'),
+  nav: $('#top-nav'),
   who: $('#who'),
   whoName: $('#who-name'),
 };
@@ -66,21 +67,24 @@ function installBlock() {
     'div',
     { class: 'install' },
     INSTALLS.map(([os, cmd]) => {
+      const code = h('code', {}, cmd);
       const copy = h('button', { class: 'btn small', type: 'button', 'aria-label': `Copy ${os} install command` }, 'Copy');
+      let timer;
       copy.addEventListener('click', async () => {
+        clearTimeout(timer);
         try {
           await navigator.clipboard.writeText(cmd);
           copy.textContent = 'Copied';
         } catch {
-          copy.textContent = 'Select and copy';
           const range = document.createRange();
-          range.selectNodeContents(copy.previousElementSibling);
+          range.selectNodeContents(code);
           getSelection().removeAllRanges();
           getSelection().addRange(range);
+          copy.textContent = 'Press Ctrl+C';
         }
-        setTimeout(() => (copy.textContent = 'Copy'), 2000);
+        timer = setTimeout(() => (copy.textContent = 'Copy'), 2500);
       });
-      return h('div', { class: 'install-row' }, h('span', { class: 'os' }, os), h('div', { class: 'cmd' }, h('code', {}, cmd), copy));
+      return h('div', { class: 'command' }, h('p', { class: 'command-label' }, os), h('pre', {}, code), copy);
     }),
   );
 }
@@ -121,6 +125,7 @@ function showSignedOut() {
   els.boot.hidden = true;
   els.dash.hidden = true;
   els.signedOut.hidden = false;
+  els.nav.hidden = false;
   els.who.hidden = true;
   els.live.hidden = true;
   document.title = 'Purdue Hackers Usage';
@@ -131,6 +136,7 @@ async function showSignedIn(me) {
   els.boot.hidden = true;
   els.signedOut.hidden = true;
   els.dash.hidden = false;
+  els.nav.hidden = true;
   els.who.hidden = false;
   els.whoName.textContent = me.user.name || me.user.handle || 'You';
   $('#set-public').checked = !!me.user.public;

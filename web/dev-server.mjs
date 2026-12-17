@@ -1,6 +1,7 @@
 // Static server plus an in-memory fake of the phtt-server API, for developing the dashboard.
 //   bun web/dev-server.mjs [port]        node web/dev-server.mjs [port]
 // Scenarios (sticky, stored in a cookie): /?as=signed-out | signed-in | empty | nodata
+// Serves /install.sh and /install.ps1 from web/ when present.
 // Extras: POST /__dev/drop-stream closes every SSE connection to exercise reconnects.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -9,9 +10,18 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.argv[2] ?? process.env.PORT ?? 8787);
+// The same policy phtt-server sends.
 const CSP =
-  "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'";
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'";
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+};
 const DAY = 86_400_000;
 
 const SCENARIOS = [
@@ -245,6 +255,16 @@ async function handle(req, res) {
       return;
     }
     return json(res, 404, { error: 'not found' });
+  }
+
+  if (path === '/install.sh' || path === '/install.ps1') {
+    try {
+      const body = await readFile(join(ROOT, path.slice(1)));
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(body);
+    } catch {
+      return json(res, 404, { error: 'not found' });
+    }
   }
 
   const rel = path === '/' ? 'index.html' : normalize(path).replace(/^([/\\])+/, '');

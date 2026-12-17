@@ -3,10 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fbf7ec">
   <title>Purdue Hackers Usage</title>
-  <meta name="description" content="Live token usage across your coding agents, with sign-in through Purdue Hackers ID.">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta name="description" content="Live token usage across Codex, Claude Code, OMP and Pi. Sign in with Purdue Hackers ID.">
+  <link rel="canonical" href="https://tokens.phack.sh/">
+  <meta property="og:title" content="Purdue Hackers Usage">
+  <meta property="og:description" content="Live token usage across Codex, Claude Code, OMP and Pi. Prompts and replies stay local.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tokens.phack.sh/">
+  <meta property="og:image" content="https://tokens.phack.sh/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Purdue Hackers Usage">
+  <meta name="twitter:description" content="Live token usage across Codex, Claude Code, OMP and Pi. Prompts and replies stay local.">
+  <meta name="twitter:image" content="https://tokens.phack.sh/share.jpg">
+  <link rel="icon" href="glider.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/PixelHackers.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
@@ -20,6 +31,11 @@
         <span>Purdue Hackers Usage</span>
       </a>
       <div class="bar-right">
+        <nav id="top-nav" class="top-nav" aria-label="Main navigation" hidden>
+          <a href="#install-h">Install</a>
+          <a href="#privacy-h">What is collected</a>
+          <a href="https://jeffthepineapple.github.io/purdue-hackers-antigravity-usage/" rel="noopener">AGY usage</a>
+        </nav>
         <p id="live" class="live" role="status" hidden><span class="dot" aria-hidden="true"></span><span id="live-text">Connecting</span></p>
         <div id="who" class="who" hidden>
           <span id="who-name" class="who-name"></span>
@@ -35,16 +51,18 @@
 
     <section id="signed-out" class="landing" aria-labelledby="so-title" hidden>
       <div class="hero">
-        <p class="eyebrow">Purdue Hackers</p>
-        <h1 id="so-title">Watch your agents burn tokens, live.</h1>
-        <p class="lede">A tiny background collector counts tokens used by Codex, Claude Code, OMP and Pi on your machine. This page shows them as they happen. Nothing else leaves your computer.</p>
-        <p><a class="btn primary" href="/auth/login">Sign in with Purdue Hackers ID</a></p>
+        <h1 id="so-title">Coding agent <br>token usage<span>.</span></h1>
+        <p class="lede">Counts tokens from Codex, Claude Code, OMP and Pi on your machine and shows them live. Prompts and replies stay local.</p>
+        <p><a class="btn primary arrow" href="/auth/login">Sign in with Purdue Hackers ID<span aria-hidden="true">→</span></a></p>
       </div>
 
-      <section class="panel" aria-labelledby="install-h">
-        <div class="panel-head"><h2 id="install-h">Install the collector</h2></div>
-        <p class="muted">One command. It adds a small collector to the agents it finds and asks you to approve the device through Purdue Hackers ID.</p>
-        <div data-install></div>
+      <section class="frame dark" aria-labelledby="install-h">
+        <div class="frame-bar"><h2 id="install-h">Install the collector</h2></div>
+        <div class="frame-body">
+          <p class="muted">One command. It finds your agents, then asks you to approve the device through Purdue Hackers ID. Read the <a href="/install.sh">shell script</a> or <a href="/install.ps1">PowerShell script</a> first if you like.</p>
+          <div data-install></div>
+          <p class="fine">Run <code>phtt preview</code> to see what would be sent before anything leaves your computer.</p>
+        </div>
       </section>
 
       <section class="panel" aria-labelledby="privacy-h">
@@ -211,7 +229,7 @@
   </main>
 
   <footer class="wrap foot">
-    <p class="fine">Open source. Made for Purdue Hackers members.</p>
+    <p class="fine"><a href="https://github.com/jeffthepineapple/purdue-hackers-usage">Open source</a>. Made for Purdue Hackers members. <a href="https://github.com/jeffthepineapple/purdue-hackers-usage/blob/main/docs/api.md">API contract</a>.</p>
     <p class="fine">Using Antigravity? See the separate <a href="https://jeffthepineapple.github.io/purdue-hackers-antigravity-usage/" rel="noopener">Antigravity usage tracker<span class="sr-only"> (opens a separate site)</span></a>.</p>
   </footer>
 
