@@ -48,7 +48,7 @@ run() {
     # run <release dir> <args...>, fresh HOME each time
     rel=$1
     shift
-    rm -rf "$work/home"
+    rm -rf "${work:?}/home"
     mkdir -p "$work/home"
     HOME="$work/home" PATH="$work/home/.local/bin:$PATH" PHTT_RELEASE_BASE="$base/$rel" sh "$installer" "$@"
 }
@@ -75,32 +75,32 @@ pass "version pin"
 
 out=$(run latest --no-setup 2>&1)
 printf '%s' "$out" | grep -q 'not on your PATH' && fail "unexpected PATH warning (PATH includes dir)" || true
-rm -rf "$work/home"; mkdir -p "$work/home"
+rm -rf "${work:?}/home"; mkdir -p "$work/home"
 out=$(HOME="$work/home" PHTT_RELEASE_BASE="$base/latest" sh "$installer" --no-setup 2>&1)
 printf '%s' "$out" | grep -q 'not on your PATH' || fail "missing PATH warning: $out"
 printf '%s' "$out" | grep -q 'export PATH=' || fail "PATH fix line missing"
 pass "PATH warning"
 
-rm -rf "$work/home"; mkdir -p "$work/home"
+rm -rf "${work:?}/home"; mkdir -p "$work/home"
 HOME="$work/home" SHELL=/bin/sh PHTT_RELEASE_BASE="$base/latest" sh "$installer" --no-setup --modify-path >/dev/null 2>&1
 grep -q '.local/bin' "$work/home/.profile" || fail "--modify-path did not write profile"
 HOME="$work/home" SHELL=/bin/sh PHTT_RELEASE_BASE="$base/latest" sh "$installer" --no-setup --modify-path >/dev/null 2>&1
 [ "$(grep -c 'export PATH' "$work/home/.profile")" = 1 ] || fail "--modify-path not idempotent"
 pass "--modify-path idempotent"
 
-rm -rf "$work/home"; mkdir -p "$work/home"
+rm -rf "${work:?}/home"; mkdir -p "$work/home"
 out=$(cat "$installer" | HOME="$work/home" PHTT_RELEASE_BASE="$base/latest" sh -s -- --no-setup 2>&1) || fail "piped run: $out"
 [ -x "$work/home/.local/bin/phtt" ] || fail "piped run did not install"
 pass "piped execution"
 
-rm -rf "$work/home"; mkdir -p "$work/home"
+rm -rf "${work:?}/home"; mkdir -p "$work/home"
 out=$(HOME="$work/home" PHTT_RELEASE_BASE="$base/latest" setsid sh -c 'cat "$1" | sh -s -- -- --yes --backfill 30d' _ "$installer" 2>&1 </dev/null) || fail "forward run: $out"
 printf '%s' "$out" | grep -q 'args: setup --yes --backfill 30d' || fail "setup args not forwarded: $out"
 pass "setup args forwarded"
 
 lines=$(wc -l <"$installer")
 for cut in 30 120 $((lines - 2)) $((lines - 1)); do
-    rm -rf "$work/home"; mkdir -p "$work/home"
+    rm -rf "${work:?}/home"; mkdir -p "$work/home"
     head -n "$cut" "$installer" | HOME="$work/home" PHTT_RELEASE_BASE="$base/latest" sh -s -- --no-setup >/dev/null 2>&1 || true
     [ ! -e "$work/home/.local" ] || fail "truncated script (first $cut lines) installed something"
 done
