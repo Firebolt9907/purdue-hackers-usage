@@ -9,3 +9,24 @@ description = "PH Token Tracker ingestion server and dashboard"
 [dependencies]
 phtt-core.workspace = true
 anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+axum = "0.8"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+ed25519-dalek = "2"
+base64 = "0.23.1"
+subtle = "2.6.1"
+getrandom = "0.4.4"
+url = "2.5.9"
+futures-util = "0.3.34"
+tokio-stream = { version = "0.1.19", features = ["sync"] }
+tower-http = { version = "0.7.1", features = ["compression-gzip", "compression-br", "trace"] }
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "form"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

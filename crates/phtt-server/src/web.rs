@@ -1,0 +1,101 @@
+use axum::http::header::{
+    CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS,
+    X_FRAME_OPTIONS,
+};
+use axum::http::{HeaderValue, Method, Uri};
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use serde_json::{json, Value};
+
+use crate::error::ApiError;
+
+mod embedded {
+    include!(concat!(env!("OUT_DIR"), "/assets.rs"));
+}
+
+const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
+    connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; \
+    frame-ancestors 'none'";
+
+const PLACEHOLDER: &[u8] = b"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
+<title>PH Token Tracker</title></head><body><h1>PH Token Tracker</h1>\
+<p>This build does not bundle the dashboard. The API is running.</p></body></html>\n";
+
+pub async fn healthz() -> Json<Value> {
+    Json(json!({ "ok": true }))
+}
+
+fn asset(path: &str) -> Option<&'static [u8]> {
+    embedded::ASSETS
+        .iter()
+        .find(|(name, _)| *name == path)
+        .map(|(_, bytes)| *bytes)
+}
+
+fn content_type(path: &str) -> &'static str {
+    match path.rsplit_once('.').map(|(_, ext)| ext) {
+        Some("html") => "text/html; charset=utf-8",
+        Some("js" | "mjs") => "text/javascript; charset=utf-8",
+        Some("css") => "text/css; charset=utf-8",
+        Some("json") => "application/json",
+        Some("webmanifest") => "application/manifest+json",
+        Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("ico") => "image/x-icon",
+        Some("woff2") => "font/woff2",
+        Some("txt") => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Serves the embedded dashboard. Extensionless paths get `index.html` so client-side routes work.
+pub async fn fallback(method: Method, uri: Uri) -> Response {
+    let path = uri.path().trim_start_matches('/');
+    let api = ["api/", "auth/", "oauth/"]
+        .iter()
+        .any(|p| path.starts_with(p));
+    if api || !matches!(method, Method::GET | Method::HEAD) {
+        return ApiError::not_found().into_response();
+    }
+    let page_route = path.is_empty() || !path.rsplit('/').next().unwrap_or("").contains('.');
+    let (name, bytes) = match asset(path) {
+        Some(bytes) if !path.is_empty() => (path, bytes),
+        _ if page_route => ("index.html", asset("index.html").unwrap_or(PLACEHOLDER)),
+        _ => return ApiError::not_found().into_response(),
+    };
+    (
+        [
+            (CONTENT_TYPE, content_type(name)),
+            (CACHE_CONTROL, "no-cache"),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
+/// Applied to every response. CORS is never enabled, so browsers keep the API same-origin.
+pub async fn security_headers(mut res: Response) -> Response {
+    let h = res.headers_mut();
+    h.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    h.insert(REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
+    h.insert(X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    h.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(CSP));
+    res
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn types_cover_dashboard_files() {
+        assert_eq!(content_type("index.html"), "text/html; charset=utf-8");
+        assert_eq!(
+            content_type("assets/app.js"),
+            "text/javascript; charset=utf-8"
+        );
+        assert_eq!(content_type("noext"), "application/octet-stream");
+    }
+}
