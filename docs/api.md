@@ -35,7 +35,10 @@ it must equal its own URL; `client_uri`, `logo_uri` and every other URL must sha
 
 The server verifies the `id_token` with the ID JWKS (`https://id.purduehackers.com/api/auth/jwks`):
 signature, `iss == https://id.purduehackers.com/api/auth`, `aud` contains the CLI client id, `exp`
-in the future. It takes `sub` as the user id and `name` and `preferred_username` for display.
+in the future. It takes `sub` as the user id and `name` for display. ID signs id tokens with
+**EdDSA (Ed25519)**; its JWKS holds OKP/Ed25519 keys. Available claims: `sub iss aud exp iat sid
+azp name picture given_name family_name email email_verified`. The server never stores the email.
+Endpoints derive from the issuer: `{issuer}/jwks`, `{issuer}/oauth2/token`, `{issuer}/oauth2/authorize`.
 
 ## Endpoints
 
@@ -49,6 +52,7 @@ Auth column: **none**, **device** (`Authorization: Bearer phtt_dt_...`), **sessi
 | `POST /api/pair` | none | Body `PairRequest`. Verifies the ID token, upserts the user, creates a device. Returns `PairResponse`. 401 on a bad token. |
 | `POST /api/ingest` | device | Body `IngestRequest` (at most 500 records). Upserts each record by `(device_id, event_id)`, updates per-agent source health and the device's `last_seen_ms`. Returns `{"accepted": n}`. 401 when the device was revoked, which tells the collector to stop. 413 over 500 records. |
 | `GET /api/ping` | device | Returns `{"ok": true}`. Used by `phtt doctor`. |
+| `DELETE /api/device` | device | Revokes the calling device (used by `phtt uninstall`). Usage rows stay unless `?purge=1`. 204. |
 
 Server-side validation on ingest: reject a record whose `ts_ms` is more than 24 hours in the future;
 clamp nothing silently; ignore `event_id` longer than 64 characters; drop records whose agent
@@ -144,3 +148,22 @@ base64url, stored as SHA-256 only.
 | `DATABASE_PATH` | `./phtt.db` | SQLite file. |
 | `PHTT_CLI_CLIENT_ID` | value in `phtt-core` | Expected `aud` of pairing ID tokens. |
 | `ID_ISSUER` | value in `phtt-core` | Expected `iss`; JWKS and endpoints derive from it. |
+
+## Release artifacts (installer and `phtt update` contract)
+
+Each GitHub release of `jeffthepineapple/ph-token-tracker` carries one archive per target and a
+matching checksum file. Names follow cargo-dist conventions for the package `phtt`:
+
+| Target | Archive |
+|---|---|
+| `x86_64-unknown-linux-gnu` | `phtt-x86_64-unknown-linux-gnu.tar.xz` |
+| `aarch64-unknown-linux-gnu` | `phtt-aarch64-unknown-linux-gnu.tar.xz` |
+| `x86_64-unknown-linux-musl` | `phtt-x86_64-unknown-linux-musl.tar.xz` |
+| `x86_64-apple-darwin` | `phtt-x86_64-apple-darwin.tar.xz` |
+| `aarch64-apple-darwin` | `phtt-aarch64-apple-darwin.tar.xz` |
+| `x86_64-pc-windows-msvc` | `phtt-x86_64-pc-windows-msvc.zip` |
+
+Each archive has `<archive>.sha256` beside it, whose content is `<hex>  <archive name>`. Inside an
+archive there is one top-level directory named like the archive without its extension, holding
+`phtt` (or `phtt.exe`). Release downloads use
+`https://github.com/jeffthepineapple/ph-token-tracker/releases/latest/download/<archive>`.
