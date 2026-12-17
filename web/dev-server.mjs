@@ -1,0 +1,240 @@
+// Static server plus an in-memory fake of the phtt-server API, for developing the dashboard.
+//   bun web/dev-server.mjs [port]        node web/dev-server.mjs [port]
+// Scenarios (sticky, stored in a cookie): /?as=signed-out | signed-in | empty | nodata
+// Extras: POST /__dev/drop-stream closes every SSE connection to exercise reconnects.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { dirname, extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.argv[2] ?? process.env.PORT ?? 8787);
+const CSP =
+  "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'";
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const DAY = 86_400_000;
+
+/* ---------- fake data ---------- */
+
+const MODELS = [
+  { agent: 'claude-code', provider: 'anthropic', model: 'claude-opus-4-5-20251101', host: null, scale: 1.0 },
+  { agent: 'claude-code', provider: 'anthropic', model: 'claude-sonnet-4-5', host: 't3', scale: 0.7 },
+  { agent: 'codex', provider: 'openai', model: 'gpt-5.5', host: null, scale: 0.9 },
+  { agent: 'codex', provider: 'openai', model: 'gpt-5-mini', host: 't3', scale: 0.3 },
+  { agent: 'omp', provider: 'anthropic', model: 'claude-haiku-4-5', host: null, scale: 0.4 },
+  { agent: 'omp', provider: 'openrouter', model: 'moonshotai/kimi-k3', host: null, scale: 0.25 },
+  { agent: 'pi', provider: 'google', model: 'gemini-2.5-pro', host: null, scale: 0.2 },
+];
+
+let seed = 7;
+const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+const buckets = new Map();
+function bucketKey(m, day) {
+  return `${day}|${m.agent}|${m.provider}|${m.model}|${m.host}`;
+}
+function addUsage(m, ts, tokens) {
+  const key = bucketKey(m, utcDay(ts));
+  let b = buckets.get(key);
+  if (!b) buckets.set(key, (b = { ts: Date.UTC(...utcDay(ts).split('-').map((x, i) => (i === 1 ? x - 1 : +x))), m, input: 0, output: 0, cache_read: 0, cache_write: 0, requests: 0 }));
+  for (const k of ['input', 'output', 'cache_read', 'cache_write']) b[k] += tokens[k];
+  b.requests += 1;
+}
+function randomTokens(scale = 1) {
+  const input = Math.round(rand() * 6000 * scale);
+  return { input, output: Math.round(rand() * 1800 * scale), cache_read: Math.round(rand() * 90_000 * scale), cache_write: Math.round(rand() * 6000 * scale) };
+}
+function seedHistory() {
+  const now = Date.now();
+  for (let d = 59; d >= 0; d--) {
+    const wave = 0.4 + 0.6 * Math.abs(Math.sin(d / 5));
+    for (const m of MODELS) {
+      if (rand() < 0.15) continue;
+      const n = Math.round((2 + rand() * 18) * wave * m.scale);
+      for (let i = 0; i < n; i++) addUsage(m, now - d * DAY - rand() * 0.9 * DAY * (d === 0 ? 0.4 : 1), randomTokens(m.scale));
+    }
+  }
+}
+seedHistory();
+
+const devices = [
+  { id: 'dev_a1', name: 'dill-laptop', platform: 'linux', cli_version: '0.1.0', created_ms: Date.now() - 20 * DAY, last_seen_ms: Date.now() - 40_000, revoked: false,
+    sources: [
+      { agent: 'claude-code', state: 'active', last_event_ms: Date.now() - 40_000, detail: null },
+      { agent: 'codex', state: 'idle', last_event_ms: Date.now() - 3 * DAY, detail: null },
+      { agent: 'omp', state: 'active', last_event_ms: Date.now() - 600_000, detail: null },
+      { agent: 'pi', state: 'unsupported', last_event_ms: 0, detail: 'unrecognized session format' },
+    ] },
+  { id: 'dev_b2', name: 'lab-mac-mini-with-a-rather-long-hostname', platform: 'macos', cli_version: '0.1.0', created_ms: Date.now() - 9 * DAY, last_seen_ms: Date.now() - 2 * 3_600_000, revoked: false,
+    sources: [
+      { agent: 'codex', state: 'error', last_event_ms: Date.now() - 5 * 3_600_000, detail: 'read failed' },
+      { agent: 'claude-code', state: 'paused', last_event_ms: 0, detail: null },
+    ] },
+  { id: 'dev_c3', name: 'old-desktop', platform: 'windows', cli_version: '0.0.9', created_ms: Date.now() - 50 * DAY, last_seen_ms: Date.now() - 12 * DAY, revoked: true, sources: [] },
+];
+
+const user = { id: 'u_1', name: 'Ada Lovelace', handle: 'ada', public: true };
+const others = [['grace', 9.2e9], ['linus', 4.1e9], ['margaret', 1.3e9], ['ken', 6.2e8]];
+
+/* ---------- scenario via cookie ---------- */
+
+function scenarioOf(req) {
+  return /(?:^|;\s*)phtt_dev=([a-z-]+)/.exec(req.headers.cookie ?? '')?.[1] ?? 'signed-in';
+}
+
+/* ---------- stats ---------- */
+
+function stats(range) {
+  const now = Date.now();
+  const span = { '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY }[range];
+  const since = span ? now - span : 0;
+  const empty = () => ({ input: 0, output: 0, cache_read: 0, cache_write: 0, requests: 0 });
+  const add = (a, b) => { for (const k of ['input', 'output', 'cache_read', 'cache_write', 'requests']) a[k] += b[k]; };
+  const totals = { ...empty(), reasoning: 0 };
+  const days = new Map();
+  const agents = new Map(), models = new Map(), hosts = new Map();
+  if (span) for (let t = utcDay(since) ; t <= utcDay(now); t = utcDay(Date.parse(t) + DAY)) days.set(t, empty());
+  for (const b of buckets.values()) {
+    if (b.ts + DAY <= since) continue;
+    add(totals, b);
+    totals.reasoning += Math.round(b.output * 0.3);
+    const day = utcDay(b.ts);
+    days.set(day, days.get(day) ?? empty());
+    add(days.get(day), b);
+    for (const [map, key, extra] of [[agents, b.m.agent, { agent: b.m.agent }], [models, `${b.m.agent}|${b.m.provider}|${b.m.model}`, { provider: b.m.provider, model: b.m.model, agent: b.m.agent }], [hosts, b.m.host, { host: b.m.host }]]) {
+      if (!map.has(key)) map.set(key, { ...extra, ...empty() });
+      add(map.get(key), b);
+    }
+  }
+  const tot = (r) => r.input + r.output + r.cache_read + r.cache_write;
+  const sorted = (m) => [...m.values()].sort((a, b) => tot(b) - tot(a));
+  return {
+    range, since_ms: since, totals,
+    by_day: [...days].sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, v]) => ({ day, ...v })),
+    by_agent: sorted(agents), by_model: sorted(models), by_host: sorted(hosts),
+  };
+}
+
+function emptyStats(range) {
+  const z = { input: 0, output: 0, cache_read: 0, cache_write: 0, requests: 0 };
+  const n = { '24h': 2, '7d': 7, '30d': 30 }[range] ?? 0;
+  return { range, since_ms: Date.now() - n * DAY, totals: { ...z, reasoning: 0 },
+    by_day: Array.from({ length: n }, (_, i) => ({ day: utcDay(Date.now() - (n - 1 - i) * DAY), ...z })), by_agent: [], by_model: [], by_host: [] };
+}
+
+/* ---------- SSE ---------- */
+
+const clients = new Set();
+function emit(event, data) {
+  for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+setInterval(() => {
+  if (!clients.size) return;
+  const burst = 1 + Math.floor(rand() * 3);
+  for (let i = 0; i < burst; i++) {
+    const m = MODELS[Math.floor(rand() * MODELS.length)];
+    const tokens = randomTokens(m.scale);
+    const ts = Date.now();
+    addUsage(m, ts, tokens);
+    emit('usage', { agent: m.agent, provider: m.provider, model: m.model, ts_ms: ts, ...tokens });
+  }
+  devices[0].last_seen_ms = Date.now();
+  emit('device', { id: devices[0].id, last_seen_ms: devices[0].last_seen_ms });
+}, 2000);
+setInterval(() => { for (const res of clients) res.write(': keepalive\n\n'); }, 20_000);
+
+/* ---------- http ---------- */
+
+const json = (res, status, body, extra = {}) => {
+  if (status === 204) {
+    res.writeHead(204, { 'cache-control': 'no-store', ...extra });
+    return res.end();
+  }
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra });
+  res.end(body === undefined ? '' : JSON.stringify(body));
+};
+const readBody = (req) => new Promise((ok) => { let s = ''; req.on('data', (c) => (s += c)); req.on('end', () => ok(s ? JSON.parse(s) : {})); });
+
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const path = url.pathname;
+  const scenario = scenarioOf(req);
+  const signedIn = scenario !== 'signed-out';
+
+  if (req.method !== 'GET' && req.method !== 'HEAD' && !path.startsWith('/__dev') && req.headers['x-requested-with'] !== 'phtt') {
+    return json(res, 403, { error: 'missing X-Requested-With: phtt' });
+  }
+
+  if (path === '/auth/login') {
+    res.writeHead(302, { location: '/', 'set-cookie': 'phtt_dev=signed-in; Path=/' });
+    return res.end();
+  }
+  if (path === '/auth/logout' && req.method === 'POST') return json(res, 204, undefined, { 'set-cookie': 'phtt_dev=signed-out; Path=/' });
+  if (path === '/__dev/drop-stream') {
+    for (const c of clients) c.end();
+    return json(res, 200, { dropped: clients.size });
+  }
+  if (path === '/api/leaderboard') {
+    const mult = { '7d': 0.15, '30d': 1, all: 2.5 }[url.searchParams.get('range')] ?? 1;
+    const rows = others.map(([handle, total]) => ({ handle, total: total * mult, input: total * mult * 0.05, output: total * mult * 0.02, cache_read: total * mult * 0.9, cache_write: total * mult * 0.03 }));
+    if (user.public && user.handle && signedIn) rows.push({ handle: user.handle, total: 2.4e9 * mult, input: 1.2e8, output: 4e7, cache_read: 2.1e9, cache_write: 1e8 });
+    return json(res, 200, { range: url.searchParams.get('range') ?? '30d', entries: rows.sort((a, b) => b.total - a.total) });
+  }
+
+  if (path.startsWith('/api/')) {
+    if (!signedIn) return json(res, 401, { error: 'not signed in' });
+    if (path === '/api/me') {
+      if (req.method === 'GET') return json(res, 200, { user });
+      if (req.method === 'DELETE') return json(res, 204, undefined, { 'set-cookie': 'phtt_dev=signed-out; Path=/' });
+      if (req.method === 'PATCH') {
+        const body = await readBody(req);
+        if (body.handle !== undefined) {
+          if (!/^[a-z0-9_-]{2,32}$/.test(body.handle)) return json(res, 400, { error: 'invalid handle' });
+          if (body.handle === 'grace') return json(res, 409, { error: 'handle is already taken' });
+          user.handle = body.handle;
+        }
+        if (body.public !== undefined) user.public = !!body.public;
+        return json(res, 200, { user });
+      }
+    }
+    if (path === '/api/stats') {
+      const range = url.searchParams.get('range') ?? '30d';
+      return json(res, 200, scenario === 'signed-in' ? stats(range) : emptyStats(range));
+    }
+    if (path === '/api/devices' && req.method === 'GET') return json(res, 200, { devices: scenario === 'empty' ? [] : scenario === 'nodata' ? [{ ...devices[0], sources: [] }] : devices });
+    const m = /^\/api\/devices\/([^/]+)$/.exec(path);
+    if (m && req.method === 'DELETE') {
+      const dev = devices.find((d) => d.id === m[1]);
+      if (!dev) return json(res, 404, { error: 'no such device' });
+      dev.revoked = true;
+      if (url.searchParams.get('purge') === '1') buckets.clear();
+      return json(res, 204);
+    }
+    if (path === '/api/stream') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+      res.write(': hello\n\n');
+      clients.add(res);
+      req.on('close', () => clients.delete(res));
+      return;
+    }
+    return json(res, 404, { error: 'not found' });
+  }
+
+  const rel = path === '/' ? 'index.html' : normalize(path).replace(/^([/\\])+/, '');
+  if (rel.includes('..') || rel.startsWith('dev-server')) return json(res, 404, { error: 'not found' });
+  try {
+    const data = await readFile(join(ROOT, rel));
+    const headers = { 'content-type': TYPES[extname(rel)] ?? 'application/octet-stream', 'content-security-policy': CSP, 'cache-control': 'no-store' };
+    const as = url.searchParams.get('as');
+    if (as && rel === 'index.html') headers['set-cookie'] = `phtt_dev=${as}; Path=/`;
+    res.writeHead(200, headers);
+    res.end(data);
+  } catch {
+    json(res, 404, { error: 'not found' });
+  }
+}
+
+http.createServer((req, res) => handle(req, res).catch((e) => json(res, 500, { error: String(e) }))).listen(PORT, '127.0.0.1', () => {
+  console.log(`dev server on http://127.0.0.1:${PORT}  (?as=signed-out|signed-in|empty|nodata)`);
+});
