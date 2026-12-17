@@ -1,0 +1,146 @@
+# API contract
+
+Shared by `phtt-server` (implements), `phtt` (collector, calls), and `web/` (dashboard, calls).
+Rust wire types live in `crates/phtt-core/src/wire.rs`. All bodies are JSON. Errors are
+`{"error": "message"}` with a 4xx or 5xx status. Token counts are non-negative integers.
+Timestamps are milliseconds since the Unix epoch (`*_ms`).
+
+## Identity
+
+Sign-in is Purdue Hackers ID (`https://id.purduehackers.com/api/auth`), an OIDC provider that
+supports the device grant and OAuth Client ID Metadata Documents (CIMD). No client registration
+is needed. A client's `client_id` is the HTTPS URL of a JSON document ID fetches.
+
+| Client | client_id | Grant | Document |
+|---|---|---|---|
+| CLI | `https://jeffthepineapple.github.io/ph-token-tracker/oauth/cli.json` | device code | static, GitHub Pages (`docs/oauth/cli.json`) |
+| Dashboard | `{PUBLIC_URL}/oauth/web.json` | authorization code + PKCE | served by `phtt-server` |
+
+CIMD rules learned from ID: the document must be served as `application/json`; `client_id` inside
+it must equal its own URL; `client_uri`, `logo_uri` and every other URL must share the origin of
+`client_id`.
+
+### Pairing a device (CLI)
+
+1. `POST https://id.purduehackers.com/api/auth/device/code` with
+   `{"client_id": CLI_CLIENT_ID, "scope": "openid profile"}`. Response:
+   `device_code`, `user_code`, `verification_uri`, `verification_uri_complete`, `expires_in`, `interval`.
+2. Show the user `verification_uri_complete` (or the URI plus `user_code`) and open it in a browser.
+3. Poll `POST https://id.purduehackers.com/api/auth/oauth2/token` every `interval` seconds with
+   `grant_type=urn:ietf:params:oauth:grant-type:device_code`, `device_code`, `client_id`.
+   Handle `authorization_pending`, `slow_down` (add 5 seconds), `access_denied`, `expired_token`.
+4. The success response carries an `id_token` (a JWT, because `openid` is requested).
+5. `POST {server}/api/pair` with that `id_token`. The server verifies it and returns a device token.
+   The CLI then discards every ID token. ID is used only at pairing.
+
+The server verifies the `id_token` with the ID JWKS (`https://id.purduehackers.com/api/auth/jwks`):
+signature, `iss == https://id.purduehackers.com/api/auth`, `aud` contains the CLI client id, `exp`
+in the future. It takes `sub` as the user id and `name` and `preferred_username` for display.
+
+## Endpoints
+
+Auth column: **none**, **device** (`Authorization: Bearer phtt_dt_...`), **session** (cookie
+`phtt_session`, HttpOnly, SameSite=Lax, Secure when `PUBLIC_URL` is https).
+
+### Collector
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `POST /api/pair` | none | Body `PairRequest`. Verifies the ID token, upserts the user, creates a device. Returns `PairResponse`. 401 on a bad token. |
+| `POST /api/ingest` | device | Body `IngestRequest` (at most 500 records). Upserts each record by `(device_id, event_id)`, updates per-agent source health and the device's `last_seen_ms`. Returns `{"accepted": n}`. 401 when the device was revoked, which tells the collector to stop. 413 over 500 records. |
+| `GET /api/ping` | device | Returns `{"ok": true}`. Used by `phtt doctor`. |
+
+Server-side validation on ingest: reject a record whose `ts_ms` is more than 24 hours in the future;
+clamp nothing silently; ignore `event_id` longer than 64 characters; drop records whose agent
+is unknown. Token fields above 2^53 are rejected so dashboard JavaScript stays exact.
+
+### Browser session
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `GET /auth/login` | none | Starts the authorization-code + PKCE flow with ID. Stores state in a short-lived cookie. 302 to ID. |
+| `GET /auth/callback` | none | Exchanges the code, verifies the ID token, upserts the user, sets `phtt_session`, 302 to `/`. |
+| `POST /auth/logout` | session | Deletes the session. |
+| `GET /oauth/web.json` | none | CIMD document for the dashboard client. `redirect_uris` = `{PUBLIC_URL}/auth/callback`. |
+| `GET /healthz` | none | `{"ok": true}`. |
+
+### Dashboard data
+
+All require **session** unless noted.
+
+`GET /api/me`
+```json
+{ "user": { "id": "...", "name": "Ada", "handle": "ada", "public": false } }
+```
+401 when signed out.
+
+`PATCH /api/me` body `{ "public": true, "handle": "ada" }` (both optional). `handle` is 2 to 32
+characters of `a-z 0-9 - _`, unique. Public means the user appears on the leaderboard. Returns the same shape as `GET /api/me`.
+
+`DELETE /api/me` deletes the user, devices, usage, and sessions. 204.
+
+`GET /api/stats?range=24h|7d|30d|all&agent=&model=&device=`
+```json
+{
+  "range": "30d",
+  "since_ms": 1760000000000,
+  "totals": { "input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "reasoning": 0, "requests": 0 },
+  "by_day":   [ { "day": "2026-12-01", "input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "requests": 0 } ],
+  "by_agent": [ { "agent": "codex", "input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "requests": 0 } ],
+  "by_model": [ { "provider": "openai", "model": "gpt-5.5", "agent": "codex", "input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "requests": 0 } ],
+  "by_host":  [ { "host": "t3", "input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "requests": 0 } ]
+}
+```
+`by_day` uses UTC days, ascending, with zero-filled gaps for ranges other than `all`. A missing
+bucket is summed as 0, and `requests` counts records. Arrays are sorted by total tokens descending
+(except `by_day`). `by_model` is limited to 200 rows. A null provider, model, or host is returned as
+JSON `null`.
+
+`GET /api/devices`
+```json
+{ "devices": [ {
+  "id": "dev_...", "name": "dill-laptop", "platform": "linux", "cli_version": "0.1.0",
+  "created_ms": 0, "last_seen_ms": 0, "revoked": false,
+  "sources": [ { "agent": "codex", "state": "active", "last_event_ms": 0, "detail": null } ]
+} ] }
+```
+`DELETE /api/devices/{id}` revokes the device (its token stops working) and keeps its usage. 204.
+`DELETE /api/devices/{id}?purge=1` also deletes that device's usage rows. 204.
+
+`GET /api/stream` (SSE, `text/event-stream`). Events:
+- `event: usage` data `{ "agent": "codex", "provider": "openai", "model": "gpt-5.5", "ts_ms": 0, "input": 0, "output": 0, "cache_read": 0, "cache_write": 0 }` for every accepted record of this user, batched per ingest call.
+- `event: device` data `{ "id": "dev_...", "last_seen_ms": 0 }` on every ingest call.
+- A comment line `: keepalive` every 20 seconds.
+
+`GET /api/leaderboard?range=7d|30d|all` (no auth)
+```json
+{ "range": "30d", "entries": [ { "handle": "ada", "total": 0, "input": 0, "output": 0, "cache_read": 0, "cache_write": 0 } ] }
+```
+Only users with `public = true` and a handle appear. At most 100 entries, ordered by `total` descending.
+Counts are self-reported by each collector and the dashboard says so.
+
+## Storage (server, SQLite)
+
+```sql
+users(id TEXT PRIMARY KEY, name TEXT, handle TEXT UNIQUE, public INTEGER NOT NULL DEFAULT 0, created_ms INTEGER)
+devices(id TEXT PRIMARY KEY, user_id TEXT REFERENCES users ON DELETE CASCADE, name TEXT, platform TEXT,
+        cli_version TEXT, token_hash TEXT UNIQUE, created_ms INTEGER, last_seen_ms INTEGER, revoked INTEGER DEFAULT 0)
+usage(device_id TEXT REFERENCES devices ON DELETE CASCADE, event_id TEXT, ts_ms INTEGER, agent TEXT,
+      host TEXT, provider TEXT, model TEXT, input INTEGER, output INTEGER, cache_read INTEGER,
+      cache_write INTEGER, reasoning INTEGER, PRIMARY KEY (device_id, event_id))
+sources(device_id TEXT REFERENCES devices ON DELETE CASCADE, agent TEXT, state TEXT, last_event_ms INTEGER,
+        detail TEXT, updated_ms INTEGER, PRIMARY KEY (device_id, agent))
+sessions(token_hash TEXT PRIMARY KEY, user_id TEXT REFERENCES users ON DELETE CASCADE, expires_ms INTEGER)
+```
+Index `usage(ts_ms)` and `usage(device_id, ts_ms)`. Device and session tokens are 32 random bytes,
+base64url, stored as SHA-256 only.
+
+## Configuration (server environment)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PUBLIC_URL` | `http://127.0.0.1:8787` | Public origin of the server. Drives the CIMD `redirect_uris` and cookie flags. |
+| `BIND` | `0.0.0.0:8787` | Listen address. |
+| `DATABASE_PATH` | `./phtt.db` | SQLite file. |
+| `PHTT_CLI_CLIENT_ID` | value in `phtt-core` | Expected `aud` of pairing ID tokens. |
+| `ID_ISSUER` | value in `phtt-core` | Expected `iss`; JWKS and endpoints derive from it. |
