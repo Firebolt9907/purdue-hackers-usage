@@ -502,6 +502,12 @@ function renameDialog(d) {
   $('#rename-body').textContent = `This collector reported its name as "${d.name}". Pick a nickname to show on your dashboard instead, or leave it blank to use the reported name.`;
   input.value = d.nickname ?? '';
   input.placeholder = d.name;
+  // Enter would otherwise submit with the first button in the form, which is Cancel.
+  input.onkeydown = (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    dlg.close('ok');
+  };
   dlg.returnValue = '';
   dlg.showModal();
   input.select();

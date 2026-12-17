@@ -61,7 +61,7 @@ browser. The mock answers the device-code grant too (`/device/code`, `/oauth2/to
 
 ## Behavior the contract leaves open
 
-- Cookie-authenticated writes (`PATCH`/`DELETE /api/me`, `DELETE /api/devices/{id}`,
+- Cookie-authenticated writes (`PATCH`/`DELETE /api/me`, `PATCH`/`DELETE /api/devices/{id}`,
   `POST /auth/logout`, `POST /auth/dev-login`) need the header `X-Requested-With: phtt`. When the
   request has an `Origin` header, it must equal `PUBLIC_URL`. Otherwise the answer is 403.
 - `range=24h` is a rolling window. `7d` and `30d` start at UTC midnight, so `by_day` holds exactly
