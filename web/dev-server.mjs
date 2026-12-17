@@ -14,6 +14,28 @@ const CSP =
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const DAY = 86_400_000;
 
+const SCENARIOS = [
+  ['signed-in', 'Signed in with data'],
+  ['signed-out', 'Signed out'],
+  ['empty', 'Signed in, no devices'],
+  ['nodata', 'Device paired, no data'],
+];
+const DEMO_CSS = `.demo-banner{border-bottom:2px solid currentColor;padding:8px 16px;font:14px/1.4 system-ui,sans-serif;background:#fff3b0;color:#1a1a1a;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.demo-banner strong{text-transform:uppercase;letter-spacing:.04em}
+.demo-banner ul{display:flex;flex-wrap:wrap;gap:6px 12px;list-style:none;margin:0;padding:0}
+.demo-banner a{color:#1a1a1a;text-decoration:underline;padding:2px 0}
+.demo-banner a[aria-current=page]{font-weight:700;text-decoration:none;border-bottom:2px solid #1a1a1a}
+`;
+function demoBanner(scenario) {
+  const links = SCENARIOS.map(([id, label]) => `<li><a href="/?as=${id}"${id === scenario ? ' aria-current="page"' : ''}>${label}</a></li>`).join('');
+  return `<div class="demo-banner" role="region" aria-label="Demo data notice"><p><strong>Demo / sample data.</strong> Nothing here is real usage. Mock server for development only.</p><nav aria-label="Demo scenarios"><ul>${links}</ul></nav></div>`;
+}
+function demoPage(html, scenario) {
+  return html
+    .replace('</head>', '  <link rel="stylesheet" href="/__dev/demo.css">\n</head>')
+    .replace('  <header class="top">', `  ${demoBanner(scenario)}\n  <header class="top">`);
+}
+
 /* ---------- fake data ---------- */
 
 const MODELS = [
@@ -171,6 +193,10 @@ async function handle(req, res) {
     return res.end();
   }
   if (path === '/auth/logout' && req.method === 'POST') return json(res, 204, undefined, { 'set-cookie': 'phtt_dev=signed-out; Path=/' });
+  if (path === '/__dev/demo.css') {
+    res.writeHead(200, { 'content-type': TYPES['.css'], 'content-security-policy': CSP, 'cache-control': 'no-store' });
+    return res.end(DEMO_CSS);
+  }
   if (path === '/__dev/drop-stream') {
     for (const c of clients) c.end();
     return json(res, 200, { dropped: clients.size });
@@ -226,10 +252,15 @@ async function handle(req, res) {
   try {
     const data = await readFile(join(ROOT, rel));
     const headers = { 'content-type': TYPES[extname(rel)] ?? 'application/octet-stream', 'content-security-policy': CSP, 'cache-control': 'no-store' };
-    const as = url.searchParams.get('as');
-    if (as && rel === 'index.html') headers['set-cookie'] = `phtt_dev=${as}; Path=/`;
+    let body = data;
+    if (rel === 'index.html') {
+      const asParam = url.searchParams.get('as');
+      const as = SCENARIOS.some(([id]) => id === asParam) ? asParam : null;
+      if (as) headers['set-cookie'] = `phtt_dev=${as}; Path=/`;
+      body = demoPage(data.toString('utf8'), as ?? scenario);
+    }
     res.writeHead(200, headers);
-    res.end(data);
+    res.end(body);
   } catch {
     json(res, 404, { error: 'not found' });
   }

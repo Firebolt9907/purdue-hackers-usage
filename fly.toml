@@ -1,13 +1,13 @@
 # Change `app` to a name that is free on Fly, or let `fly launch --no-deploy`
 # rewrite it. PUBLIC_URL must match the final https origin exactly.
-app = "ph-token-tracker"
+app = "purdue-hackers-usage"
 primary_region = "ord"
 
 [build]
   dockerfile = "Dockerfile"
 
 [env]
-  PUBLIC_URL = "https://ph-token-tracker.fly.dev"
+  PUBLIC_URL = "https://purdue-hackers-usage.fly.dev"
   DATABASE_PATH = "/data/phtt.db"
   BIND = "0.0.0.0:8787"
   CLIENT_IP_HEADER = "Fly-Client-IP"

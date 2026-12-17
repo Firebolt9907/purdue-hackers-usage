@@ -28,7 +28,7 @@ use crate::paths::Paths;
 use crate::service::{Platform, ServiceSpec, System};
 
 pub const GITHUB_API: &str = "https://api.github.com";
-pub const RELEASE_REPO: &str = "jeffthepineapple/ph-token-tracker";
+pub const RELEASE_REPO: &str = "jeffthepineapple/purdue-hackers-usage";
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()

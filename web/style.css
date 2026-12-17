@@ -152,7 +152,7 @@ main > * + *, #dash > * + * { margin-top: 16px; }
 .panel { background: var(--card); border: 1px solid var(--fg); padding: 16px; position: relative; }
 .panel > * + * { margin-top: 12px; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.tag { font: 600 10px var(--mono); text-transform: uppercase; border: 1px solid currentColor; padding: 1px 5px; vertical-align: middle; margin-left: 4px; color: var(--fg-soft); }
+.tag { font: 600 11px var(--mono); text-transform: uppercase; border: 1px solid currentColor; padding: 1px 5px; vertical-align: middle; margin-left: 4px; color: var(--fg-soft); }
 
 .notice { border: 1px dashed var(--fg); background: var(--muted); padding: 14px 16px; }
 .notice > * + * { margin-top: 12px; }
@@ -171,8 +171,9 @@ h3.sent { color: var(--fg); }
 .sent + .plain li::before { background: var(--primary); }
 .never + .plain li::before { background: transparent; border: 1px solid var(--fg); }
 
-.install { display: grid; gap: 10px; margin-top: 12px; }
-.install-row { display: grid; gap: 4px; }
+.install, .install-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+.install { gap: 10px; margin-top: 12px; }
+.install-row { gap: 4px; }
 .install-row .os { font: 600 11px var(--mono); text-transform: uppercase; color: var(--fg-soft); }
 .cmd { display: flex; align-items: stretch; border: 1px solid var(--fg); background: var(--muted); }
 .cmd code { flex: 1; min-width: 0; padding: 10px 12px; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }

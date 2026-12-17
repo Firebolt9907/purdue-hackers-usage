@@ -1,4 +1,4 @@
-//! PH Token Tracker server: pairs collectors through Purdue Hackers ID, ingests token usage,
+//! Purdue Hackers Usage server: pairs collectors through Purdue Hackers ID, ingests token usage,
 //! and serves the dashboard and its API. The HTTP contract is `docs/api.md`.
 
 use std::future::Future;

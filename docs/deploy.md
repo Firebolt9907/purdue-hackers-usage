@@ -20,6 +20,13 @@ sign-in redirect goes back to `{PUBLIC_URL}/auth/callback`. Use the exact public
 with no trailing slash and no path. A mismatch makes sign-in fail with a redirect or client
 metadata error. An https origin also turns on the `Secure` flag on the session cookie.
 
+Use `https://usage.purduehackers.com` only after Purdue Hackers assigns the DNS name and TLS
+works. GitHub Pages at
+[jeffthepineapple.github.io/purdue-hackers-usage](https://jeffthepineapple.github.io/purdue-hackers-usage/)
+hosts the install page and the CLI client metadata. It does not host the server or accept uploads.
+The separate [AGY tracker](https://jeffthepineapple.github.io/purdue-hackers-antigravity-usage/)
+continues to use its own storage. Do not send `phtt` events or Purdue Hackers ID credentials to it.
+
 ## Docker
 
 ```sh

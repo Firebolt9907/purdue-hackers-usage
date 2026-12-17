@@ -165,7 +165,7 @@ pub async fn client_metadata(State(state): State<Shared>) -> Response {
     let c = &state.config;
     let doc = json!({
         "client_id": c.web_client_id(),
-        "client_name": "PH Token Tracker",
+        "client_name": "Purdue Hackers Usage",
         "client_uri": format!("{}/", c.public_url),
         "redirect_uris": [c.redirect_uri()],
         "grant_types": ["authorization_code"],

@@ -1,7 +1,7 @@
 #!/bin/sh
 # phtokentracker installer for Linux and macOS.
 #
-#   curl --proto '=https' --tlsv1.2 -LsSf https://jeffthepineapple.github.io/ph-token-tracker/install.sh | sh
+#   curl --proto '=https' --tlsv1.2 -LsSf https://jeffthepineapple.github.io/purdue-hackers-usage/install.sh | sh
 #   curl ... | sh -s -- --no-setup
 #   curl ... | sh -s -- -- --yes --backfill 30d
 #
@@ -10,7 +10,7 @@
 
 set -eu
 
-REPO="jeffthepineapple/ph-token-tracker"
+REPO="jeffthepineapple/purdue-hackers-usage"
 APP="phtt"
 
 say() {

@@ -79,7 +79,7 @@ pub fn render_systemd_unit(spec: &ServiceSpec) -> String {
         .collect();
     format!(
         "[Unit]\n\
-         Description=PH Token Tracker collector\n\
+         Description=Purdue Hackers Usage collector\n\
          After=network-online.target\n\
          Wants=network-online.target\n\
          \n\
@@ -136,7 +136,7 @@ pub fn render_task_xml(spec: &ServiceSpec) -> String {
         "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n\
          <Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n\
          \x20 <RegistrationInfo>\n\
-         \x20   <Description>PH Token Tracker collector</Description>\n\
+         \x20   <Description>Purdue Hackers Usage collector</Description>\n\
          \x20 </RegistrationInfo>\n\
          \x20 <Triggers>\n\
          \x20   <LogonTrigger>\n\

@@ -1,6 +1,6 @@
 # phtt-server
 
-The PH Token Tracker server. It pairs collectors through Purdue Hackers ID, stores their token
+The Purdue Hackers Usage server. It pairs collectors through Purdue Hackers ID, stores their token
 usage in SQLite, and serves the dashboard (`web/`, embedded at build time) with its JSON API and
 live event stream. The HTTP contract is [`docs/api.md`](../../docs/api.md).
 

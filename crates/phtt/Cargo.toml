@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "PH Token Tracker collector"
+description = "Purdue Hackers Usage collector"
 
 [dependencies]
 phtt-core.workspace = true

@@ -1,7 +1,7 @@
 {
-  "client_id": "https://jeffthepineapple.github.io/ph-token-tracker/oauth/cli.json",
-  "client_name": "PH Token Tracker CLI",
-  "client_uri": "https://jeffthepineapple.github.io/ph-token-tracker/",
+  "client_id": "https://jeffthepineapple.github.io/purdue-hackers-usage/oauth/cli.json",
+  "client_name": "Purdue Hackers Usage CLI",
+  "client_uri": "https://jeffthepineapple.github.io/purdue-hackers-usage/",
   "grant_types": [
     "urn:ietf:params:oauth:grant-type:device_code"
   ],

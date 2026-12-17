@@ -4,7 +4,7 @@ import { renderChart, SERIES } from './chart.js';
 import { agentName, compact, dayLabel, exact, fmtUsd, relTime, rowTotal, utcDay } from './format.js';
 import { estimateCost } from './pricing.js';
 
-const BASE = 'https://jeffthepineapple.github.io/ph-token-tracker';
+const BASE = 'https://jeffthepineapple.github.io/purdue-hackers-usage';
 const INSTALLS = [
   ['macOS and Linux', `curl --proto '=https' --tlsv1.2 -LsSf ${BASE}/install.sh | sh`],
   ['Windows (PowerShell)', `irm ${BASE}/install.ps1 | iex`],
@@ -123,7 +123,7 @@ function showSignedOut() {
   els.signedOut.hidden = false;
   els.who.hidden = true;
   els.live.hidden = true;
-  document.title = 'PH Token Tracker';
+  document.title = 'Purdue Hackers Usage';
 }
 
 async function showSignedIn(me) {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>phtokentracker</title>
+<title>Purdue Hackers Usage</title>
 <meta name="description" content="A small background collector that shows your coding agent token usage on a live dashboard. Sign in with Purdue Hackers ID.">
 <meta name="color-scheme" content="dark light">
 <link rel="stylesheet" href="site.css">
@@ -11,24 +11,25 @@
 </head>
 <body>
 <header class="wrap">
-  <h1>phtokentracker</h1>
+  <h1>Purdue Hackers Usage</h1>
   <p class="lede">A small background collector for your coding agents. It reads the token counts your agents already write to disk and sends only those numbers to a live dashboard. Sign-in is <a href="https://id.purduehackers.com">Purdue Hackers ID</a>.</p>
+  <p>Looking for Antigravity? The <a href="https://jeffthepineapple.github.io/purdue-hackers-antigravity-usage/">AGY usage dashboard</a> still shows separate community totals.</p>
 </header>
 
 <main class="wrap">
   <section id="install">
     <h2>Install</h2>
-    <p>One command. It installs <code>phtt</code> to your home directory without sudo, then walks you through setup.</p>
+    <p>These commands install <code>phtt</code> without sudo once a GitHub release is available. The installer then walks you through setup.</p>
 
     <h3>Linux and macOS</h3>
     <div class="cmd">
-      <pre><code id="cmd-sh">curl --proto '=https' --tlsv1.2 -LsSf https://jeffthepineapple.github.io/ph-token-tracker/install.sh | sh</code></pre>
+      <pre><code id="cmd-sh">curl --proto '=https' --tlsv1.2 -LsSf https://jeffthepineapple.github.io/purdue-hackers-usage/install.sh | sh</code></pre>
       <button type="button" class="copy" data-copy="cmd-sh">Copy</button>
     </div>
 
     <h3>Windows (PowerShell)</h3>
     <div class="cmd">
-      <pre><code id="cmd-ps">irm https://jeffthepineapple.github.io/ph-token-tracker/install.ps1 | iex</code></pre>
+      <pre><code id="cmd-ps">irm https://jeffthepineapple.github.io/purdue-hackers-usage/install.ps1 | iex</code></pre>
       <button type="button" class="copy" data-copy="cmd-ps">Copy</button>
     </div>
 
@@ -90,7 +91,7 @@
 </main>
 
 <footer class="wrap">
-  <p><a href="https://github.com/jeffthepineapple/ph-token-tracker">Source on GitHub</a> &middot; <a href="https://github.com/jeffthepineapple/ph-token-tracker/blob/main/docs/api.md">API contract</a> &middot; MIT license</p>
+  <p><a href="https://github.com/jeffthepineapple/purdue-hackers-usage">Source on GitHub</a> &middot; <a href="https://github.com/jeffthepineapple/purdue-hackers-usage/blob/main/docs/api.md">API contract</a> &middot; MIT license</p>
 </footer>
 </body>
 </html>

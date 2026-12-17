@@ -18,7 +18,7 @@ const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-
     frame-ancestors 'none'";
 
 const PLACEHOLDER: &[u8] = b"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
-<title>PH Token Tracker</title></head><body><h1>PH Token Tracker</h1>\
+<title>Purdue Hackers Usage</title></head><body><h1>Purdue Hackers Usage</h1>\
 <p>This build does not bundle the dashboard. The API is running.</p></body></html>\n";
 
 pub async fn healthz() -> Json<Value> {

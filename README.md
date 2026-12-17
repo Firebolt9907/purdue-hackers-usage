@@ -1,4 +1,4 @@
-# phtokentracker
+# Purdue Hackers Usage
 
 A small background collector for coding agents. It reads the token usage your agents already
 record on disk and reports only the numbers to a dashboard, so you can see usage live. Sign-in
@@ -6,18 +6,21 @@ is [Purdue Hackers ID](https://github.com/purduehackers/id), an OpenID Connect p
 
 Supported agents: Codex, Claude Code, OMP and Pi. T3 Code is detected as a host that runs them.
 
+The [AGY usage dashboard](https://jeffthepineapple.github.io/purdue-hackers-antigravity-usage/)
+still shows community Antigravity usage. Its collector, totals, and leaderboard stay separate.
+
 ## Install
 
 Linux and macOS:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://jeffthepineapple.github.io/ph-token-tracker/install.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://jeffthepineapple.github.io/purdue-hackers-usage/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://jeffthepineapple.github.io/ph-token-tracker/install.ps1 | iex
+irm https://jeffthepineapple.github.io/purdue-hackers-usage/install.ps1 | iex
 ```
 
 The installer puts `phtt` in `~/.local/bin` (Windows: `%LOCALAPPDATA%\phtokentracker\bin`), with no
@@ -108,6 +111,10 @@ PHTT_DEV_LOGIN=1 cargo run -p phtt-server
 
 It listens on port 8787 (`BIND` overrides the address). `PHTT_DEV_LOGIN` is for local work only and must not be set
 on a public server.
+
+To preview the dashboard without a server or a Purdue Hackers ID session, run
+`node web/dev-server.mjs 18793` and open `http://127.0.0.1:18793/`. Use the demo banner
+to switch between sample usage, signed out, no devices, and a paired device with no usage.
 
 Check the installer against a fake local release (needs `python3`, `tar`, `xz`):
 
