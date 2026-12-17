@@ -7,7 +7,7 @@ use phtt_core::Agent;
 #[command(
     name = "phtt",
     version,
-    about = "PH Token Tracker collector: reports coding-agent token usage, nothing else"
+    about = "Purdue Hackers Usage collector: reports coding-agent token usage, nothing else"
 )]
 pub struct Cli {
     /// Keep config, credentials, state, and logs in DIR.
@@ -52,6 +52,11 @@ pub enum Command {
     Resume,
     /// Check paths, permissions, server, clock, service, and token.
     Doctor,
+    /// Opt-in agent completion hooks that make a running collector scan sooner.
+    Hook {
+        #[command(subcommand)]
+        action: HookAction,
+    },
     /// Replace this binary with a release from GitHub.
     Update {
         /// Release to install, for example 0.2.0. Default: latest.
@@ -66,6 +71,25 @@ pub enum Command {
         #[arg(long, short)]
         yes: bool,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum HookAction {
+    /// Print a JSON snippet to merge by hand into the agent's own hook configuration.
+    /// Nothing is written.
+    Config {
+        #[arg(value_enum)]
+        target: HookTarget,
+    },
+    /// Ask a running collector to reconcile soon. The agent's hook payload is never read,
+    /// nothing is uploaded, and it exits successfully even when the collector is not set up.
+    Notify,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum HookTarget {
+    Codex,
+    ClaudeCode,
 }
 
 #[derive(Debug, Clone, Default, Args)]

@@ -1,5 +1,7 @@
 //! `phtt run`: watch, scan, and upload until stopped.
 
+pub mod hook;
+
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -19,6 +21,10 @@ use crate::{now_ms, Ctx};
 const RECONCILE_EVERY: Duration = Duration::from_secs(30);
 const HEARTBEAT_EVERY: Duration = Duration::from_secs(60);
 const FLUSH_DELAY: Duration = Duration::from_secs(3);
+/// An agent's completion hook fires as its last session lines land; wait a moment for them.
+const HOOK_SETTLE: Duration = Duration::from_secs(1);
+/// Hooks fire on every agent turn; reconciles requested by them are at least this far apart.
+const HOOK_MIN_GAP: Duration = Duration::from_secs(5);
 /// Editors and agents write in bursts; wait for a burst to settle before reading.
 const EVENT_SETTLE: Duration = Duration::from_millis(300);
 /// Acknowledged rows are kept this long so unchanged re-reads stay clean.
@@ -92,6 +98,7 @@ pub async fn run_once(ctx: &Ctx) -> Result<()> {
 /// What the loop is waiting for. Each deadline is independent; the loop wakes at the earliest.
 struct Schedule {
     reconcile: Instant,
+    last_reconcile: Option<Instant>,
     heartbeat: Instant,
     flush: Option<Instant>,
     settle: Option<Instant>,
@@ -111,10 +118,24 @@ impl Schedule {
         .expect("reconcile is always scheduled")
     }
 
+    /// Pulls the next reconcile forward for a hook request. Never pushes it back, so a burst of
+    /// requests runs one reconcile, and the gap keeps back-to-back turns from rescanning
+    /// continuously.
+    fn reconcile_for_hook(&mut self, now: Instant) {
+        let earliest = self.last_reconcile.map_or(now, |last| last + HOOK_MIN_GAP);
+        self.reconcile = self.reconcile.min((now + HOOK_SETTLE).max(earliest));
+    }
+
     fn flush_soon(&mut self, now: Instant) {
         let at = now + FLUSH_DELAY;
         self.flush = Some(self.flush.map_or(at, |f| f.min(at)));
     }
+}
+
+/// What the file watcher reports to the loop.
+enum Wake {
+    Source(PathBuf),
+    Hook,
 }
 
 pub async fn run_forever(ctx: &Ctx) -> Result<()> {
@@ -122,19 +143,28 @@ pub async fn run_forever(ctx: &Ctx) -> Result<()> {
     let mut store = Store::open(&ctx.paths.state_db())?;
     let mut up = uploader(ctx, &cfg)?;
     let mut backoff = Backoff::standard();
-    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<PathBuf>();
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Wake>();
+    let hook_dir = hook::prepare_dir(&ctx.paths).unwrap_or_else(|_| hook::dir(&ctx.paths));
+    let watch_hook_dir = hook_dir.clone();
     let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-        if let Ok(event) = res {
-            for path in event.paths {
-                let _ = tx.send(path);
+        let Ok(event) = res else { return };
+        if hook::is_request(&event, &watch_hook_dir) {
+            let _ = tx.send(Wake::Hook);
+            return;
+        }
+        for path in event.paths {
+            if !path.starts_with(&watch_hook_dir) {
+                let _ = tx.send(Wake::Source(path));
             }
         }
     })?;
+    let mut hook_watched = false;
     let mut watched: BTreeSet<PathBuf> = BTreeSet::new();
     let mut changed: BTreeSet<PathBuf> = BTreeSet::new();
     let start = Instant::now();
     let mut due = Schedule {
         reconcile: start,
+        last_reconcile: None,
         heartbeat: start,
         flush: Some(start),
         settle: None,
@@ -144,12 +174,24 @@ pub async fn run_forever(ctx: &Ctx) -> Result<()> {
 
     loop {
         tokio::select! {
-            Some(path) = rx.recv() => {
-                changed.insert(path);
-                while let Ok(path) = rx.try_recv() {
-                    changed.insert(path);
+            Some(wake) = rx.recv() => {
+                let now = Instant::now();
+                let (mut sources, mut hook_requested) = (false, false);
+                for wake in std::iter::once(wake).chain(std::iter::from_fn(|| rx.try_recv().ok())) {
+                    match wake {
+                        Wake::Source(path) => {
+                            changed.insert(path);
+                            sources = true;
+                        }
+                        Wake::Hook => hook_requested = true,
+                    }
                 }
-                due.settle.get_or_insert_with(|| Instant::now() + EVENT_SETTLE);
+                if sources {
+                    due.settle.get_or_insert(now + EVENT_SETTLE);
+                }
+                if hook_requested {
+                    due.reconcile_for_hook(now);
+                }
                 continue;
             }
             _ = tokio::time::sleep_until(due.next_wake()) => {}
@@ -175,6 +217,8 @@ pub async fn run_forever(ctx: &Ctx) -> Result<()> {
 
         if due.reconcile <= now {
             due.reconcile = now + RECONCILE_EVERY;
+            due.last_reconcile = Some(now);
+            rewatch_hook_dir(&mut watcher, &mut hook_watched, ctx, &hook_dir);
             match Config::load_required(&ctx.paths) {
                 Ok(fresh) => cfg = fresh,
                 Err(e) => tracing::warn!(error = %e, "keeping the previous config"),
@@ -280,6 +324,29 @@ fn rewatch(
                 Err(e) => {
                     tracing::warn!(kind = ?e.kind, "cannot watch a source directory; relying on periodic scans")
                 }
+            }
+        }
+    }
+}
+
+/// Watches the hook directory itself, not its children. It is recreated if someone deleted it.
+fn rewatch_hook_dir(
+    watcher: &mut notify::RecommendedWatcher,
+    watched: &mut bool,
+    ctx: &Ctx,
+    dir: &std::path::Path,
+) {
+    if !dir.is_dir() {
+        *watched = false;
+        if hook::prepare_dir(&ctx.paths).is_err() {
+            return;
+        }
+    }
+    if !*watched {
+        match watcher.watch(dir, notify::RecursiveMode::NonRecursive) {
+            Ok(()) => *watched = true,
+            Err(e) => {
+                tracing::warn!(kind = ?e.kind, "cannot watch the hook directory; relying on periodic scans")
             }
         }
     }

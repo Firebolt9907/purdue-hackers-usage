@@ -50,10 +50,29 @@ environment variables described at the top of `install.ps1`.
 | `phtt sources` | List the agent histories found on this machine |
 | `phtt pause`, `phtt resume` | Stop and restart reporting |
 | `phtt doctor` | Diagnose configuration, credentials and server reachability |
+| `phtt hook config <codex\|claude-code>` | Print an optional completion hook for an agent |
 | `phtt update` | Upgrade to the latest release |
 | `phtt uninstall` | Remove the collector and revoke this device |
 
 Run `phtt <command> --help` for flags.
+
+### Add completion hooks
+
+Start the collector with `phtt setup` or `phtt run`. Run one of the following on the same machine:
+
+```sh
+phtt hook config codex
+phtt hook config claude-code
+```
+
+Merge the printed `hooks.Stop` entry into `$CODEX_HOME/hooks.json` (default `~/.codex/hooks.json`)
+or `~/.claude/settings.json`. Keep any existing entries. For Codex, review and trust the hook in
+`/hooks`. The generated Codex command uses the default shell on each platform. If you configured
+a different hook shell, adapt the command for that shell before trusting it.
+
+A completion hook only asks the running collector to check its existing history sooner.
+It ignores the agent's input and sends nothing itself. Other agents and installs without hooks
+continue to use file watching and periodic scans.
 
 ## What is collected
 

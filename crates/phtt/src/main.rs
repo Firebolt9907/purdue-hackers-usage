@@ -3,7 +3,8 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use clap::Parser;
-use phtt::cli::{Cli, Command};
+use phtt::cli::{Cli, Command, HookAction};
+use phtt::daemon::hook;
 use phtt::paths::Paths;
 use phtt::service::{Platform, RealSystem};
 use phtt::{commands, daemon, setup, update, Ctx, UsageError};
@@ -26,7 +27,43 @@ fn main() -> ExitCode {
     }
 }
 
+/// Hook commands run on every agent turn, so they skip logging, the context, and the runtime.
+fn run_hook(action: &HookAction, config_dir: Option<&std::path::Path>) -> anyhow::Result<()> {
+    match action {
+        HookAction::Notify => {
+            if let Ok(paths) = Paths::resolve(config_dir) {
+                hook::notify(&paths);
+            }
+            Ok(())
+        }
+        HookAction::Config { target } => {
+            let paths = Paths::resolve(config_dir)?;
+            let exe = std::env::current_exe()?;
+            #[cfg(windows)]
+            if matches!(target, phtt::cli::HookTarget::Codex)
+                && (exe.to_string_lossy().contains(['%', '!'])
+                    || (paths.overridden
+                        && paths.config_dir.to_string_lossy().contains(['%', '!'])))
+            {
+                anyhow::bail!("Codex's default Windows shell expands % and ! in hook paths");
+            }
+            #[cfg(unix)]
+            let exe = std::fs::canonicalize(&exe).unwrap_or(exe);
+            let snippet = hook::config(
+                *target,
+                &exe,
+                paths.overridden.then_some(paths.config_dir.as_path()),
+            );
+            println!("{}", serde_json::to_string_pretty(&snippet)?);
+            Ok(())
+        }
+    }
+}
+
 fn run(cli: Cli) -> anyhow::Result<()> {
+    if let Command::Hook { action } = &cli.command {
+        return run_hook(action, cli.config_dir.as_deref());
+    }
     let paths = Paths::resolve(cli.config_dir.as_deref())?;
     // Read-only commands and uninstall (which may delete the log directory) log nowhere.
     let logs = match &cli.command {
@@ -39,6 +76,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Status { .. }
         | Command::Preview { .. }
         | Command::Doctor
+        | Command::Hook { .. }
         | Command::Uninstall { .. } => false,
     };
     let _log_guard = logs
@@ -59,6 +97,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             Command::Pause => commands::set_paused(&ctx, true).await,
             Command::Resume => commands::set_paused(&ctx, false).await,
             Command::Doctor => commands::doctor(&ctx).await,
+            Command::Hook { .. } => unreachable!("hook commands return before the runtime starts"),
             Command::Update { version } => update::update(&ctx, version.as_deref()).await,
             Command::Uninstall { purge, yes } => commands::uninstall(&ctx, purge, yes).await,
         }
