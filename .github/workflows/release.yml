@@ -1,0 +1,144 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, ext: tar.xz }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, ext: tar.xz, musl: true }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, ext: tar.xz }
+          - { os: macos-13, target: x86_64-apple-darwin, ext: tar.xz }
+          - { os: macos-latest, target: aarch64-apple-darwin, ext: tar.xz }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, ext: zip }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the crate version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          crate=$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version = "\(.*\)"/\1/p}' Cargo.toml | head -n 1)
+          if [ "v$crate" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME does not match workspace version $crate" >&2
+            exit 1
+          fi
+
+      - name: Resolve the default server URL
+        shell: bash
+        env:
+          PHTT_SERVER_URL_VAR: ${{ vars.PHTT_SERVER_URL }}
+        run: |
+          if [ -n "$PHTT_SERVER_URL_VAR" ]; then
+            echo "PHTT_SERVER_URL=$PHTT_SERVER_URL_VAR" >> "$GITHUB_ENV"
+          elif [ "${GITHUB_REF_TYPE}" = tag ]; then
+            echo "repository variable PHTT_SERVER_URL is not set; a release would default to localhost" >&2
+            exit 1
+          else
+            echo "PHTT_SERVER_URL is not set; this dry run keeps the localhost default"
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install musl tools
+        if: matrix.musl
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Build
+        shell: bash
+        run: cargo build --release --locked -p phtt --target ${{ matrix.target }}
+
+      - name: Package (unix)
+        if: matrix.ext == 'tar.xz'
+        shell: bash
+        run: |
+          name="phtt-${{ matrix.target }}"
+          mkdir -p "dist/$name"
+          cp "target/${{ matrix.target }}/release/phtt" "dist/$name/phtt"
+          cd dist
+          tar -cf - "$name" | xz -9e -c > "$name.tar.xz"
+          shasum -a 256 "$name.tar.xz" > "$name.tar.xz.sha256"
+          rm -rf "$name"
+          ls -l
+
+      - name: Package (windows)
+        if: matrix.ext == 'zip'
+        shell: pwsh
+        run: |
+          $name = "phtt-${{ matrix.target }}"
+          New-Item -ItemType Directory -Path "dist/$name" | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/phtt.exe" "dist/$name/phtt.exe"
+          Push-Location dist
+          Compress-Archive -Path $name -DestinationPath "$name.zip"
+          $hash = (Get-FileHash -Algorithm SHA256 "$name.zip").Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$PWD/$name.zip.sha256", "$hash  $name.zip`n")
+          Remove-Item -Recurse -Force $name
+          Get-ChildItem
+          Pop-Location
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phtt-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: publish
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: phtt-*
+          path: dist
+          merge-multiple: true
+
+      - name: List release files
+        run: ls -l dist
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.tar.xz
+            dist/*.zip
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "$GITHUB_REF_NAME" $flags
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber

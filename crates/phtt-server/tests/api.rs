@@ -791,6 +791,42 @@ fn dev_login_refuses_a_non_loopback_public_url() {
 }
 
 #[tokio::test]
+async fn cli_client_metadata_names_its_own_url() {
+    let s = TestServer::start().await;
+    let res = s.req(Method::GET, "/oauth/cli.json").send().await.unwrap();
+    assert_eq!(res.headers()["content-type"], "application/json");
+    let doc: Value = res.json().await.unwrap();
+    assert_eq!(doc["client_id"], CLI_CLIENT_ID);
+    assert_eq!(
+        doc["grant_types"],
+        json!(["urn:ietf:params:oauth:grant-type:device_code"])
+    );
+    assert_eq!(doc["token_endpoint_auth_method"], "none");
+    let origin = url::Url::parse(CLI_CLIENT_ID).unwrap().origin();
+    assert_eq!(
+        url::Url::parse(doc["client_uri"].as_str().unwrap())
+            .unwrap()
+            .origin(),
+        origin
+    );
+}
+
+#[tokio::test]
+async fn serves_installers_as_plain_text() {
+    let s = TestServer::start().await;
+    for (path, marker) in [("/install.sh", "#!/bin/sh"), ("/install.ps1", "phtt")] {
+        let res = s.req(Method::GET, path).send().await.unwrap();
+        assert_eq!(res.status(), 200, "{path}");
+        assert_eq!(
+            res.headers()["content-type"],
+            "text/plain; charset=utf-8",
+            "{path}"
+        );
+        assert!(res.text().await.unwrap().contains(marker), "{path}");
+    }
+}
+
+#[tokio::test]
 async fn client_metadata_satisfies_id_rules() {
     let s = TestServer::start().await;
     let res = s.req(Method::GET, "/oauth/web.json").send().await.unwrap();

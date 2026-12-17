@@ -1,7 +1,7 @@
 #!/bin/sh
 # phtokentracker installer for Linux and macOS.
 #
-#   curl --proto '=https' --tlsv1.2 -LsSf https://jeffthepineapple.github.io/purdue-hackers-usage/install.sh | sh
+#   curl --proto '=https' --tlsv1.2 -LsSf https://tokens.phack.sh/install.sh | sh
 #   curl ... | sh -s -- --no-setup
 #   curl ... | sh -s -- -- --yes --backfill 30d
 #

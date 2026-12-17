@@ -97,6 +97,7 @@ pub fn router(state: Shared) -> Router {
     Router::new()
         .route("/healthz", get(web::healthz))
         .route("/oauth/web.json", get(auth::client_metadata))
+        .route("/oauth/cli.json", get(auth::cli_client_metadata))
         .merge(auth_routes)
         .route("/api/pair", post(collector::pair))
         .route(

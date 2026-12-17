@@ -45,7 +45,7 @@ fn content_type(path: &str) -> &'static str {
         Some("webp") => "image/webp",
         Some("ico") => "image/x-icon",
         Some("woff2") => "font/woff2",
-        Some("txt") => "text/plain; charset=utf-8",
+        Some("txt" | "sh" | "ps1") => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     }
 }

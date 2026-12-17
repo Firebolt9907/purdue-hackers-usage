@@ -4,7 +4,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use phtt_core::consts::DEVICE_TOKEN_PREFIX;
+use phtt_core::consts::{CLI_CLIENT_ID, DEVICE_TOKEN_PREFIX};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
 use serde_json::json;
@@ -170,6 +170,25 @@ pub async fn client_metadata(State(state): State<Shared>) -> Response {
         "redirect_uris": [c.redirect_uri()],
         "grant_types": ["authorization_code"],
         "response_types": ["code"],
+        "token_endpoint_auth_method": "none",
+        "scope": "openid profile",
+    });
+    ([(CACHE_CONTROL, "public, max-age=300")], Json(doc)).into_response()
+}
+
+/// `GET /oauth/cli.json`: the collector's OAuth Client ID Metadata Document. Its URL is the CLI's
+/// compiled-in `client_id`, so the document names that constant and shares its origin, which ID
+/// requires of `client_uri`, instead of following `PUBLIC_URL`.
+pub async fn cli_client_metadata() -> Response {
+    let origin = url::Url::parse(CLI_CLIENT_ID)
+        .expect("CLI_CLIENT_ID is a URL")
+        .origin()
+        .ascii_serialization();
+    let doc = json!({
+        "client_id": CLI_CLIENT_ID,
+        "client_name": "Purdue Hackers Usage CLI",
+        "client_uri": format!("{origin}/"),
+        "grant_types": ["urn:ietf:params:oauth:grant-type:device_code"],
         "token_endpoint_auth_method": "none",
         "scope": "openid profile",
     });

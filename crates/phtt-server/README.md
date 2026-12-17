@@ -27,7 +27,7 @@ requests before it exits.
 | `PHTT_CLI_CLIENT_ID` | `phtt_core::consts::CLI_CLIENT_ID` | Expected `aud` of id_tokens sent to `/api/pair`. |
 | `ID_ISSUER` | `https://id.purduehackers.com/api/auth` | Expected `iss`. The JWKS, authorize, and token endpoints derive from it. |
 | `PHTT_DEV_LOGIN` | `0` | `1` mounts `POST /auth/dev-login`. The server refuses to start with it unless `PUBLIC_URL` is a loopback address. |
-| `CLIENT_IP_HEADER` | unset | Header that carries the real client address behind a proxy, for example `Fly-Client-IP`. Unset means the socket peer address. Only set it when a proxy you control always writes that header. |
+| `CLIENT_IP_HEADER` | unset | Header that carries the real client address behind a proxy, for example `X-Forwarded-For` behind Caddy. Unset means the socket peer address. Only set it when a proxy you control always writes that header. |
 | `RUST_LOG` | `info` | Log filter. Logs never include tokens, cookies, `Authorization` headers, or query strings. |
 
 ## Local development

@@ -8,9 +8,8 @@ pub const ID_AUTHORIZE_URL: &str = "https://id.purduehackers.com/api/auth/oauth2
 pub const ID_JWKS_URL: &str = "https://id.purduehackers.com/api/auth/jwks";
 
 /// OAuth Client ID Metadata Document for the CLI (public client, device grant).
-/// ID fetches this URL, so it must be served as `application/json`. GitHub Pages does.
-pub const CLI_CLIENT_ID: &str =
-    "https://jeffthepineapple.github.io/purdue-hackers-usage/oauth/cli.json";
+/// ID fetches this URL, so the production server must serve it as `application/json`.
+pub const CLI_CLIENT_ID: &str = "https://tokens.phack.sh/oauth/cli.json";
 
 /// Scopes requested for pairing. We only need to prove who the user is.
 pub const PAIR_SCOPE: &str = "openid profile";

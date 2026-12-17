@@ -16,7 +16,7 @@ pub struct Config {
     pub id_issuer: String,
     pub dev_login: bool,
     /// Header carrying the real client address when a proxy terminates connections
-    /// (for example `Fly-Client-IP`). Unset means the socket peer address is used.
+    /// (for example `X-Forwarded-For`). Unset means the socket peer address is used.
     pub client_ip_header: Option<String>,
 }
 

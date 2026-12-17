@@ -13,7 +13,7 @@ is needed. A client's `client_id` is the HTTPS URL of a JSON document ID fetches
 
 | Client | client_id | Grant | Document |
 |---|---|---|---|
-| CLI | `https://jeffthepineapple.github.io/purdue-hackers-usage/oauth/cli.json` | device code | static, GitHub Pages (`docs/oauth/cli.json`) |
+| CLI | `https://tokens.phack.sh/oauth/cli.json` | device code | served by `phtt-server` |
 | Dashboard | `{PUBLIC_URL}/oauth/web.json` | authorization code + PKCE | served by `phtt-server` |
 
 CIMD rules learned from ID: the document must be served as `application/json`; `client_id` inside
@@ -168,6 +168,6 @@ archive there is one top-level directory named like the archive without its exte
 `phtt` (or `phtt.exe`). Release downloads use
 `https://github.com/jeffthepineapple/purdue-hackers-usage/releases/latest/download/<archive>`.
 
-Additional server variables: `CLIENT_IP_HEADER` (for example `Fly-Client-IP`) names the proxy header
+Additional server variables: `CLIENT_IP_HEADER` (for example `X-Forwarded-For` behind Caddy) names the proxy header
 that carries the client address, so per-IP rate limits work behind a proxy. `PHTT_DEV_LOGIN=1`
 enables `POST /auth/dev-login` and is refused unless `PUBLIC_URL` is a loopback address.

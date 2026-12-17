@@ -1,12 +1,12 @@
 # phtokentracker installer for Windows (x86_64).
 #
-#   irm https://jeffthepineapple.github.io/purdue-hackers-usage/install.ps1 | iex
+#   irm https://tokens.phack.sh/install.ps1 | iex
 #
 # `irm | iex` cannot pass parameters, so each option also has an environment
 # variable: PHTT_VERSION, PHTT_NO_SETUP=1, PHTT_MODIFY_PATH=1, PHTT_DRY_RUN=1,
 # PHTT_SETUP_ARGS="--yes --backfill 30d". To pass real parameters:
 #
-#   & ([scriptblock]::Create((irm https://jeffthepineapple.github.io/purdue-hackers-usage/install.ps1))) -NoSetup
+#   & ([scriptblock]::Create((irm https://tokens.phack.sh/install.ps1))) -NoSetup
 #
 # The work happens inside Install-Phtt, called on the last line, so a truncated
 # download runs nothing.

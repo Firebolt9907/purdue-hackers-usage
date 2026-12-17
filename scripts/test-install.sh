@@ -1,10 +1,10 @@
 #!/bin/sh
-# Exercises docs/install.sh against a locally served fake release.
+# Exercises web/install.sh against a locally served fake release.
 # Needs python3, tar, xz. Uses a throwaway HOME; installs nothing outside it.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
-installer="$here/../docs/install.sh"
+installer="$here/../web/install.sh"
 work=$(mktemp -d)
 server_pid=
 cleanup() {
